@@ -1,0 +1,621 @@
+:root {
+  /* === Brand Colors === */
+  --bs-primary: #198754;
+  --bs-primary-rgb: 25, 135, 84;
+
+  --bs-primary-hover: #157347;
+  --bs-primary-hover-rgb: 21, 115, 71;
+
+  --bs-success: #198754;
+  --bs-success-rgb: 25, 135, 84;
+
+  --bs-danger: #dc3545;
+  --bs-danger-rgb: 220, 53, 69;
+
+  --bs-warning: #ffc107;
+  --bs-warning-rgb: 255, 193, 7;
+
+  --bs-light: #f8f9fa;
+  --bs-light-rgb: 248, 249, 250;
+
+  --bs-dark: #212529;
+  --bs-dark-rgb: 33, 37, 41;
+
+  /* === Accent & Shadows === */
+  --bs-shadow-sm: 0 2px 6px rgba(var(--bs-dark-rgb), 0.05);
+  --bs-shadow: 0 4px 12px rgba(var(--bs-dark-rgb), 0.08);
+  --bs-shadow-lg: 0 6px 18px rgba(var(--bs-dark-rgb), 0.12);
+
+  /* Air Datepicker defaults (will be overridden below) */
+  --adp-primary: var(--bs-primary);
+  --adp-primary-weak: rgba(
+    var(--bs-primary-rgb),
+    0.14
+  ); /* xanh lá nhạt cho range */
+
+  /* === Typography === */
+  --font-main: "Inter", system-ui, -apple-system, sans-serif;
+}
+
+/* ===========================================================
+   🌐 Global Layout & Base Elements
+   =========================================================== */
+
+body {
+  background-color: var(--bs-light);
+  font-family: var(--font-main);
+  color: #212529;
+}
+
+.card {
+  border-radius: 12px;
+  transition: all 0.2s ease-in-out;
+  box-shadow: var(--bs-shadow-sm);
+}
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--bs-shadow);
+}
+
+/* ================= Table ================= */
+.filter-icon {
+  cursor: pointer;
+  color: #6c757d;
+  transition: all 0.2s ease;
+  border-radius: 4px;
+  vertical-align: middle;
+}
+
+/* Table header - Chỉ cần position relative */
+.table thead th {
+  background-color: var(--bs-light);
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--bs-dark);
+  border-bottom: 2px solid #dee2e6;
+  vertical-align: middle;
+  padding: 14px 12px;
+  white-space: nowrap;
+  text-align: center;
+  position: relative; /* Để dropdown absolute position theo đây */
+}
+
+/* Table responsive - Cho phép overflow */
+.table-responsive {
+  border-radius: 8px;
+  overflow: visible;
+  box-shadow: var(--bs-shadow-sm);
+}
+
+/* Card body và card cũng phải visible */
+#customer-list {
+  overflow: visible;
+}
+
+#customer-list .card-body {
+  overflow: visible;
+}
+
+/* Filter Dropdown - Menu dropdown bình thường */
+.filter-dropdown {
+  position: absolute; /* Absolute theo th parent */
+  background: white;
+  border: 1px solid #dee2e6;
+  border-radius: 8px;
+  box-shadow: var(--bs-shadow-lg);
+  min-width: 260px; /* Giảm width */
+  max-height: 400px;
+  display: none;
+  top: calc(100% + 4px); /* Sát với header hơn */
+  right: -8px; /* Căn phải một chút */
+  padding-bottom: 8px;
+}
+
+.filter-dropdown.show {
+  display: flex;
+  flex-direction: column;
+  animation: filterFadeIn 0.2s ease;
+}
+
+@keyframes filterFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.filter-header {
+  padding: 10px 12px; /* Giảm padding */
+  border-bottom: 1px solid #e9ecef;
+  font-weight: 600;
+  font-size: 13px; /* Giảm font size */
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: var(--bs-light);
+}
+
+.close-icon {
+  cursor: pointer;
+  color: #6c757d;
+  font-size: 14px;
+  padding: 4px;
+  border-radius: 4px;
+  transition: all 0.2s ease;
+}
+
+.close-icon:hover {
+  color: var(--bs-danger);
+  background-color: rgba(var(--bs-danger-rgb), 0.1);
+}
+
+.filter-search {
+  padding: 8px 12px; /* Giảm padding */
+  border-bottom: 1px solid #e9ecef;
+}
+
+.filter-search input {
+  border-radius: 6px;
+  border-color: #dee2e6;
+  font-size: 13px;
+}
+
+.filter-search input:focus {
+  border-color: var(--bs-primary);
+  box-shadow: 0 0 0 0.2rem rgba(var(--bs-primary-rgb), 0.15);
+}
+
+.filter-list {
+  max-height: 240px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 0; /* Giảm padding */
+}
+
+.filter-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.filter-list::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+.filter-list::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 3px;
+}
+
+.filter-list::-webkit-scrollbar-thumb:hover {
+  background: #a8a8a8;
+}
+
+/* Filter item - Compact, text-start, không space xa */
+.filter-item {
+  padding: 8px 12px; /* Giảm padding */
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px; /* Giảm gap */
+  transition: background-color 0.15s ease;
+  font-size: 13px;
+  user-select: none;
+  text-align: left; /* Text start */
+}
+
+.filter-item:hover {
+  background-color: rgba(var(--bs-primary-rgb), 0.08);
+}
+
+/* Checkbox */
+.filter-item input[type="checkbox"] {
+  cursor: pointer;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--bs-primary);
+  flex-shrink: 0; /* Không co lại */
+  margin: 0; /* Bỏ margin */
+}
+
+/* Label - Flex 1 để chiếm hết space còn lại */
+.filter-item label {
+  cursor: pointer;
+  margin: 0;
+  flex: 1;
+  user-select: none;
+  text-align: left;
+  line-height: 1.4;
+}
+
+/* Filter count - Sat vào label hơn */
+.filter-count {
+  color: #6c757d;
+  font-size: 11px; /* Nhỏ hơn */
+  font-weight: 500;
+  background-color: #e9ecef;
+  padding: 2px 6px; /* Nhỏ gọn */
+  border-radius: 10px;
+  flex-shrink: 0; /* Không co lại */
+  margin-left: auto; /* Đẩy sang phải */
+}
+
+/* Customer Info */
+.customer-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(
+    135deg,
+    var(--bs-primary),
+    var(--bs-primary-hover)
+  );
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: 600;
+  font-size: 14px;
+  flex-shrink: 0;
+  box-shadow: var(--bs-shadow-sm);
+}
+
+.customer-details {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.customer-name {
+  font-weight: 600;
+  color: var(--bs-dark);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.customer-code {
+  color: #6c757d;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Source Badge */
+.source-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  background-color: rgba(var(--bs-primary-rgb), 0.1);
+  color: var(--bs-primary);
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.source-badge.blank {
+  background-color: #f8f9fa;
+  color: #6c757d;
+  font-style: italic;
+}
+
+/* Empty State */
+.empty-state {
+  text-align: center;
+  padding: 40px 20px;
+  color: #6c757d;
+}
+
+.empty-state i {
+  font-size: 48px;
+  margin-bottom: 16px;
+  opacity: 0.5;
+}
+
+.empty-state p {
+  margin: 0;
+  font-size: 14px;
+}
+
+/* ================= Stats ================= */
+
+.stat-card .card-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+}
+
+.stat-card .stat-title {
+  font-size: 0.85rem;
+  color: #6c757d;
+  margin-bottom: 0;
+}
+
+.stat-card .stat-value {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.stat-card small {
+  font-size: 0.8rem;
+}
+
+/* ================= Buttons ================= */
+.btn-outline-success.active {
+  background-color: var(--bs-primary);
+  color: #fff;
+  border-color: var(--bs-primary);
+}
+.btn-outline-secondary:hover {
+  background-color: rgba(var(--bs-primary-rgb), 0.05);
+}
+
+.btn-success {
+  background-color: var(--bs-primary);
+  border-color: var(--bs-primary);
+}
+.btn-success:hover {
+  background-color: var(--bs-primary-hover);
+  border-color: var(--bs-primary-hover);
+}
+
+/* ================= Dropdown ================= */
+.dropdown-menu a.dropdown-item:hover {
+  background-color: var(--bs-primary);
+  color: white;
+}
+
+/* ================= Text utilities ================= */
+.text-success {
+  color: var(--bs-primary) !important;
+}
+.text-muted {
+  color: #6c757d !important;
+}
+
+/* ================= Table content ================= */
+#customer-list-body .text-success {
+  font-weight: 600;
+}
+#customer-list-body .text-muted {
+  font-size: 0.8rem;
+}
+
+/* ================= Shadows & Effects ================= */
+.shadow-sm {
+  box-shadow: var(--bs-shadow-sm) !important;
+}
+.shadow {
+  box-shadow: var(--bs-shadow) !important;
+}
+.shadow-lg {
+  box-shadow: var(--bs-shadow-lg) !important;
+}
+
+/* ===========================================================
+   📅 Air Datepicker Custom Theme (VTTECH Green)
+   =========================================================== */
+.air-datepicker {
+  --adp-color-primary: var(--bs-primary) !important;
+  --adp-color-primary-hover: var(--bs-primary-hover) !important;
+  --adp-color-secondary: rgba(var(--bs-primary-rgb), 0.08) !important;
+  --adp-border-radius: 8px;
+  --adp-day-name-color: var(--bs-primary);
+  font-family: var(--font-main);
+}
+
+/* Ngày nằm GIỮA range (màu xanh lá nhạt) */
+.air-datepicker-cell.-in-range- {
+  background: rgba(var(--bs-primary-rgb), 0.14) !important;
+  color: #212529 !important;
+  border-radius: 0 !important;
+}
+
+/* Hai đầu range hoặc ngày được chọn: xanh đậm, chữ trắng */
+.air-datepicker-cell.-selected-,
+.air-datepicker-cell.-range-from-,
+.air-datepicker-cell.-range-to- {
+  background-color: var(--bs-primary) !important;
+  color: #fff !important;
+  font-weight: 600;
+}
+
+/* Bo tròn đầu/cuối range */
+.air-datepicker-cell.-range-from- {
+  border-top-left-radius: 999px !important;
+  border-bottom-left-radius: 999px !important;
+}
+.air-datepicker-cell.-range-to- {
+  border-top-right-radius: 999px !important;
+  border-bottom-right-radius: 999px !important;
+}
+
+/* TODAY (nếu chưa được chọn): nền xanh đậm, chữ trắng */
+.air-datepicker-cell.-current-:not(.-selected-):not(.-range-from-):not(
+    .-range-to-
+  ) {
+  background: var(--bs-primary) !important;
+  color: #fff !important;
+  font-weight: 600;
+}
+
+/* Hover nhẹ */
+.air-datepicker-cell:hover {
+  filter: brightness(0.95);
+}
+
+/* Ngày khác tháng hoặc bị disable */
+.air-datepicker-cell.-day-.-other-month- {
+  opacity: 0.4;
+  color: #adb5bd;
+}
+.air-datepicker-cell.-disabled- {
+  opacity: 0.4;
+  color: #adb5bd;
+}
+
+/* Header */
+.air-datepicker-nav--title {
+  color: var(--bs-primary);
+  font-weight: 600;
+}
+.air-datepicker-nav--action:hover {
+  background-color: rgba(var(--bs-primary-rgb), 0.1);
+}
+
+/* Layout padding */
+.air-datepicker--content {
+  padding: 10px;
+}
+
+.air-datepicker {
+  z-index: 9999 !important;
+}
+
+.air-datepicker .air-datepicker-nav .air-datepicker-title-month {
+  color: var(--bs-primary) !important;
+}
+
+.air-datepicker .air-datepicker-nav .air-datepicker-title-year {
+  color: var(--bs-primary) !important;
+}
+
+/* ===== filter-btn chung ===== */
+.filter-btn {
+  background-color: #fff; /* nền trắng */
+  color: var(--bs-primary) !important; /* chữ + icon màu primary */
+  border: 1px solid var(--bs-primary); /* viền màu primary */
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: none;
+}
+
+/* trạng thái hover cho mọi nút */
+.filter-btn:hover {
+  background-color: #fff;
+  color: var(--bs-primary) !important;
+  box-shadow: 0 2px 6px rgba(var(--bs-primary-rgb), 0.15); /* shadow xanh nhạt */
+}
+
+/* trạng thái active cho nút hiện tại */
+.filter-btn.active {
+  background-color: #fff;
+  color: var(--bs-primary) !important;
+  border-color: var(--bs-primary);
+  box-shadow: 0 4px 12px rgba(var(--bs-primary-rgb), 0.2); /* shadow xanh mạnh hơn */
+}
+
+/* các nút không active biểu thị màu xám/đen */
+.filter-btn:not(.active) {
+  color: #6c757d !important; /* màu xám */
+  border: 1px solid #6c757d; /* viền xám */
+}
+.filter-btn:not(.active):hover {
+  background-color: #fff;
+  color: var(--bs-primary) !important;
+  box-shadow: 0 2px 6px rgba(var(--bs-primary-rgb), 0.15);
+  border-color: var(--bs-primary);
+}
+
+/* Sort Cols */
+.sort-col i {
+  transition: transform 0.2s ease;
+}
+.sort-col.sorted-asc i {
+  transform: rotate(180deg);
+  color: #198754;
+}
+.sort-col.sorted-desc i {
+  color: #198754;
+}
+
+/* badge nhỏ, tách xa chữ */
+.dropdown-item .count {
+  margin-left: 6px;
+  color: #6c757d;
+  font-weight: 500;
+}
+
+/* hover cho nút Xóa lọc */
+.dropdown-item.text-danger:hover {
+  background-color: #dc3545 !important;
+  color: #fff !important;
+}
+
+.dropdown-item:hover .count,
+.dropdown-item:focus .count {
+  color: #fff;
+}
+
+sort-icon {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 12px;
+  color: #6c757d;
+  transition: color 0.2s ease;
+}
+
+/* Default state (unsorted) */
+.sort-icon.fa-sort {
+  opacity: 0.5;
+}
+
+/* Sorted states */
+.sort-icon.fa-sort-up,
+.sort-icon.fa-sort-down {
+  color: var(--bs-primary);
+  opacity: 1;
+}
+
+.sortable:hover .sort-icon {
+  color: var(--bs-primary);
+  opacity: 1;
+}
+
+.filter-header-cell {
+  position: relative;
+  overflow: visible !important;
+  z-index: 10;
+}
+
+.filter-icon {
+  cursor: pointer;
+  position: relative;
+  z-index: 15;
+  background: transparent;
+  padding: 4px;
+}
+
+.filter-header-cell {
+  position: relative !important;
+  overflow: visible !important;
+  z-index: 10 !important;
+}
+
+#filterIcon {
+  cursor: pointer !important;
+  position: relative !important;
+  z-index: 9999 !important;
+  pointer-events: auto !important;
+  background: white;
+  padding: 4px;
+}
+
+.filter-header-cell::before,
+.filter-header-cell::after {
+  pointer-events: none !important;
+}
+
+.filters {
+  overflow: visible !important;
+  position: relative; /* vẫn giữ layout flex */
+}

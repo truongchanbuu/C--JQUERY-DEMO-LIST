@@ -1,0 +1,53 @@
+using System.Net.Http.Headers;
+using System.Text.Json;
+
+public static class ApiClientHelper
+{
+    public static HttpClient CreateClient(HttpContext context, IHttpClientFactory factory)
+    {
+        var token = context.Session.GetString("JwtToken");
+        var vtCookies = context.Session.GetString("VTTECHCookies");
+
+        var client = factory.CreateClient("Api");
+        if (client.BaseAddress == null)
+            client.BaseAddress = new Uri("https://apismsvtt.vttechsolution.com/api/");
+
+        if (!string.IsNullOrWhiteSpace(token))
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        client.DefaultRequestHeaders.Remove("Cookie");
+        if (!string.IsNullOrWhiteSpace(vtCookies))
+            client.DefaultRequestHeaders.Add("Cookie", vtCookies);
+
+        return client;
+    }
+
+
+    public static async Task<ApiResponse<T>?> GetListAsync<T>(
+        HttpClient client,
+        string endpoint,
+        object payload
+    )
+    {
+        var response = await client.PostAsJsonAsync(endpoint, payload);
+        if (!response.IsSuccessStatusCode)
+            return null; // có thể log nếu cần
+
+        var body = await response.Content.ReadAsStringAsync();
+        if (string.IsNullOrWhiteSpace(body))
+            return null;
+
+        try
+        {
+            return JsonSerializer.Deserialize<ApiResponse<T>>(body, new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            });
+        }
+        catch
+        {
+            // nếu API trả không đúng format
+            return null;
+        }
+    } 
+}

@@ -1,0 +1,530 @@
+@page
+@model VTTECHDEMO.Pages.Customers.CustomerListModel
+@{
+    ViewData["Title"] = "Danh sách khách hàng";
+}
+
+<form>
+    @Html.AntiForgeryToken()
+</form>
+
+<section class="container-fluid py-3 bg-white">
+    <!-- ====== STATS CARDS ====== -->
+    <section class="stats mb-4">
+        <div class="row g-3">
+            <!-- Hồ sơ -->
+            <div class="col-12 col-sm-6 col-lg-3">
+                <div class="stat-card card bg-light border-0 shadow-sm h-100">
+                    <div class="card-body p-3 d-flex flex-column justify-content-between h-100">
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                            <p class="stat-title text-muted small mb-0">Hồ sơ</p>
+                            <i class="fa-regular fa-id-card fa-lg text-success opacity-75"></i>
+                        </div>
+                        <h4 class="stat-value text-success mb-0" id="stat-profile">0</h4>
+                        <small class="text-secondary opacity-0"><span>0</span></small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Checked-In -->
+            <div class="col-12 col-sm-6 col-lg-3">
+                <div class="stat-card card bg-light border-0 shadow-sm h-100">
+                    <div class="card-body p-3 d-flex flex-column justify-content-between h-100">
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                            <p class="stat-title text-muted small mb-0">Checked-In</p>
+                            <i class="fa-regular fa-calendar-check fa-lg text-success opacity-75"></i>
+                        </div>
+                        <h4 class="stat-value text-success mb-0" id="stat-checkin">0</h4>
+                        <small class="text-secondary">
+                            <span id="checkedin-percent">0</span>% /
+                            <span id="total-appointments">0</span> lịch hẹn
+                        </small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Doanh số -->
+            <div class="col-12 col-sm-6 col-lg-3">
+                <div class="stat-card card bg-light border-0 shadow-sm h-100">
+                    <div class="card-body p-3 d-flex flex-column justify-content-between h-100">
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                            <p class="stat-title text-muted small mb-0">Doanh số</p>
+                            <i class="fa-solid fa-chart-simple fa-lg text-success opacity-75"></i>
+                        </div>
+                        <h4 class="stat-value text-success mb-0" id="stat-revenue">0</h4>
+                        <small class="text-secondary opacity-0"><span>0</span></small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Doanh thu -->
+            <div class="col-12 col-sm-6 col-lg-3">
+                <div class="stat-card card bg-light border-0 shadow-sm h-100">
+                    <div class="card-body p-3 d-flex flex-column justify-content-between h-100">
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                            <p class="stat-title text-muted small mb-0">Doanh thu</p>
+                            <i class="fa-solid fa-chart-pie fa-lg text-success opacity-75"></i>
+                        </div>
+                        <h4 class="stat-value text-success mb-0" id="stat-income">0</h4>
+                        <small class="text-secondary opacity-0"><span>0</span></small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+
+    <!-- ====== FILTER HEADER ====== -->
+    <header class="customer-header border-0 shadow-sm mb-0">
+        <div class="card-body p-3">
+            <div class="mb-3">
+                <h6 class="fw-semibold mb-1">Danh sách khách hàng</h6>
+                <p class="text-muted small mb-0">
+                    Danh sách khách hàng theo ngày tạo hồ sơ, chốt dịch vụ, điều trị, thanh toán hoặc check-in
+                </p>
+            </div>
+
+            <div class="filters d-flex align-items-center flex-wrap gap-2 pb-3 border-bottom">
+                <div class="btn-group">
+                    <button type="button" class="btn btn-sm btn-outline-success dropdown-toggle"
+                        data-bs-toggle="dropdown" id="date-range-btn" data-bs-display="static">
+                        Hôm nay
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item date-range-option" data-range="today">Hôm nay</a></li>
+                        <li><a class="dropdown-item date-range-option" data-range="1month">1 tháng</a></li>
+                        <li><a class="dropdown-item date-range-option" data-range="3months">3 tháng</a></li>
+                        <li><a class="dropdown-item date-range-option" data-range="6months">6 tháng</a></li>
+                        <li><a class="dropdown-item date-range-option" data-range="1year">1 năm</a></li>
+                    </ul>
+                </div>
+
+                <div class="d-flex align-items-center">
+                    <i class="fa-regular fa-calendar text-muted me-2"></i>
+                    <input type="text" class="form-control form-control-sm" id="date-range-display"
+                        style="max-width: 220px;" readonly>
+                    <input type="hidden" id="dateFrom" name="DateFrom">
+                    <input type="hidden" id="dateTo" name="DateTo">
+                </div>
+
+                <button class="btn btn-sm btn-outline-success active filter-btn" data-filter="appointment">
+                    <i class="fa-regular fa-calendar me-2"></i>Lịch hẹn
+                </button>
+                <button class="btn btn-sm btn-outline-secondary filter-btn" data-filter="service">
+                    <i class="fa-solid fa-tablet-button me-2"></i>Dịch vụ
+                </button>
+                <button class="btn btn-sm btn-outline-secondary filter-btn" data-filter="treatment">
+                    <i class="fa-solid fa-notes-medical me-2"></i>Điều trị
+                </button>
+                <button class="btn btn-sm btn-outline-secondary filter-btn" data-filter="payment">
+                    <i class="fa-regular fa-credit-card me-2"></i>Thanh toán
+                </button>
+                <button class="btn btn-sm btn-outline-secondary filter-btn" data-filter="profile">
+                    <i class="fa-regular fa-id-card me-2"></i>Hồ sơ
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ====== CUSTOMER LIST ====== -->
+    <div id="customer-list" class="card border-0 shadow-sm rounded-top-0">
+        <div class="card-body p-3 pt-0">
+            <div class="d-flex justify-content-between align-items-center">
+                <div class="d-flex pb-3">
+                    <div class="d-flex align-items-center">
+                        <p class="list-subtitle text-secondary small mb-0 me-2">Đã check-in</p>
+                    </div>
+                    <div class="d-flex align-items-center">
+                        <i class="fa-solid fa-arrow-down-1-9 text-success me-1 sort-checkin"
+                            style="cursor:pointer;font-size:12px;"></i>
+                        <span class="text-success">
+                            <span id="checkin-date-from">17.10.2025</span>
+                            <span id="checkin-date-separator" class="text-danger" style="display:none;"> &gt; </span>
+                            <span id="checkin-date-to" style="display:none;"></span>
+                        </span>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="small text-muted">Số lượng: <strong id="customer-count">0</strong></span>
+                </div>
+            </div>
+
+
+
+            <!-- Thêm wrapper để control overflow tốt hơn -->
+            <div class="table-wrapper">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" id="customerTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width:60px;" class="text-center">#</th>
+                                <th class="sortable" data-sort="customer">
+                                    Khách Hàng
+                                    <i class="fas fa-sort sort-icon"></i>
+                                </th>
+                                <th class="filter-header-cell">
+                                    Nguồn
+                                    <i class="fas fa-filter filter-icon" id="filterIcon"></i>
+                                    <div class="filter-dropdown" id="filterDropdown">
+                                        <div class="filter-header">
+                                            <span>Lọc theo nguồn</span>
+                                            <i class="fas fa-times close-icon" id="closeFilter"></i>
+                                        </div>
+                                        <div class="filter-search">
+                                            <input type="text" class="form-control form-control-sm"
+                                                placeholder="Tìm kiếm..." id="filterSearch">
+                                        </div>
+                                        <div id="filterList" class="filter-list"></div>
+                                    </div>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody id="customer-list-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <!-- Air Datepicker -->
+    <script src="https://cdn.jsdelivr.net/npm/air-datepicker@3.5.2/air-datepicker.js"></script>
+    <script src="~/js/vi-locale.js"></script>
+
+    <script>
+        function stripTime(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+        function fmt(d) { return `${ d.getDate().toString().padStart(2, "0") }.${ (d.getMonth() + 1).toString().padStart(2, "0") }.${ d.getFullYear() }`; }
+        function apiDate(d) { if (!(d instanceof Date) || isNaN(d)) return ""; return `${ d.getFullYear() }-${ (d.getMonth() + 1).toString().padStart(2, "0") }-${ d.getDate().toString().padStart(2, "0") }`; }
+        function vndShort(n) { const num = Number(n) || 0, abs = Math.abs(num); if (abs >= 1e9) return (abs / 1e9).toFixed(1).replace(/\.0$/, "") + " T"; if (abs >= 1e6) return (abs / 1e6).toFixed(1).replace(/\.0$/, "") + " TR"; if (abs >= 1e3) return (abs / 1e3).replace(/\.0$/, "") + " N"; return num.toLocaleString("vi-VN"); }
+
+        let allCustomers = [];
+        let sortOrder = 'none';
+        let originalOrder = [];
+        let selectedFilters = [];
+        let filteredData = [];
+
+        $(function () {
+            renderTable(filteredData);
+            buildFilterList();
+            $("#customer-count").text(filteredData.length);
+
+            bindDateRangeEvents();
+            bindFilterEvents();
+
+            initPicker();
+            initCustomerTable();
+            updateRange("today");
+            @* loadStats(); *@
+                loadCustomers();
+        });
+
+        function bindDateRangeEvents() {
+            $(document).on("click", ".date-range-option", function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                const range = $(this).data("range");
+                const label = $(this).text().trim();
+                $("#date-range-btn").text(label);
+                updateRange(range);
+                @* loadStats(); *@
+                    loadCustomers();
+                setTimeout(() => {
+                    $('.dropdown-menu').removeClass('show');
+                    $('.btn-group').removeClass('show');
+                }, 100);
+            });
+        }
+
+        function bindFilterEvents() {
+            $(document).on('click', '#filterIcon', function (e) {
+                e.stopPropagation();
+                $('#filterDropdown').toggleClass('show');
+            });
+
+            $(document).on('click', '#closeFilter', function (e) {
+                e.stopPropagation();
+                $('#filterDropdown').removeClass('show');
+            });
+
+            $(document).on('click', function (e) {
+                if (!$(e.target).closest('.filter-header-cell').length) {
+                    $('#filterDropdown').removeClass('show');
+                }
+            });
+
+            $(document).on('click', '#filterDropdown', function (e) {
+                e.stopPropagation();
+            });
+
+            $(document).on('input', '#filterSearch', function () {
+                const searchTerm = $(this).val();
+                buildFilterList(searchTerm);
+            });
+
+            $(document).on('change', '.filter-checkbox', function () {
+                applyCurrentFilter();
+            });
+        }
+
+        let currentFilter = "appointment";
+        const subTitleMap = { appointment: "Đã check-in", service: "Chốt dịch vụ", treatment: "Điều trị", payment: "Thanh toán", profile: "Tạo hồ sơ" };
+
+        $(document).on("click", ".filter-btn", function () {
+            $(".filter-btn").removeClass("active btn-outline-success").addClass("btn-outline-secondary");
+            $(this).removeClass("btn-outline-secondary").addClass("active btn-outline-success");
+            currentFilter = $(this).data("filter");
+            $(".list-subtitle").text(subTitleMap[currentFilter]);
+            @* loadStats(); *@
+                loadCustomers();
+        });
+
+        function initPicker() {
+            new AirDatepicker("#date-range-display", {
+                range: true,
+                autoClose: true,
+                dateFormat: "dd.MM.yyyy",
+                multipleDatesSeparator: " đến ",
+                locale: AirDatepicker.locales.vi,
+                onSelect({ date, formattedDate, datepicker }) {
+                    const dates = datepicker.selectedDates;
+                    if (dates.length === 2) {
+                        setRange(dates[0], dates[1]);
+                        @* loadStats(); *@
+                            loadCustomers();
+                    }
+                },
+            });
+            const today = new Date();
+            setRange(today, today);
+        }
+
+        function updateRange(range) { const today = stripTime(new Date()); let from = today, to = today; if (range === "1month") from = new Date(today.getFullYear(), today.getMonth() - 1, today.getDate()); else if (range === "3months") from = new Date(today.getFullYear(), today.getMonth() - 3, today.getDate()); else if (range === "6months") from = new Date(today.getFullYear(), today.getMonth() - 6, today.getDate()); else if (range === "1year") from = new Date(today.getFullYear() - 1, today.getMonth(), today.getDate()); setRange(from, to); }
+
+        function setRange(from, to) {
+            $("#dateFrom").val(apiDate(from));
+            $("#dateTo").val(apiDate(to));
+            $("#date-range-display").val(`${ fmt(from) } đến ${ fmt(to) }`);
+            $("#checkin-date-from").text(fmt(from));
+            if (from.getTime() !== to.getTime()) {
+                $("#checkin-date-separator").show();
+                $("#checkin-date-to").text(fmt(to)).show();
+            } else {
+                $("#checkin-date-separator").hide();
+                $("#checkin-date-to").text("").hide();
+            }
+        }
+
+        function loadStats() {
+            const df = $("#dateFrom").val(), dt = $("#dateTo").val();
+            $.ajax({
+                url: "?handler=LoadStats",
+                method: "POST",
+                contentType: "application/json",
+                headers: { "RequestVerificationToken": $("input[name='__RequestVerificationToken']").val() },
+                data: JSON.stringify({ DateFrom: df, DateTo: dt }),
+                success: (r) => {
+                    $("#stat-profile").text(r.profileTotal ?? 0);
+                    $("#stat-checkin").text(r.checkedIn ?? 0);
+                    $("#checkedin-percent").text(r.checkedInPercent ?? 0);
+                    $("#total-appointments").text(r.totalAppointments ?? 0);
+                    $("#stat-revenue").text(vndShort(r.revenueTotal));
+                    $("#stat-income").text(vndShort(r.incomeTotal));
+                },
+                error: (err) => { console.error("Load stats error:", err); }
+            });
+        }
+
+        const customerCache = {};
+
+        function loadCustomers() {
+            const df = $("#dateFrom").val();
+            const dt = $("#dateTo").val();
+            const key = `${ currentFilter }_${ df }_${ dt }`;
+            const now = Date.now();
+
+            const cached = customerCache[key];
+            console.log(`cached: ${ JSON.stringify(cached) }`);
+            if (cached && now - cached.timestamp < 300000) {
+                console.log("⚡ Dùng cache FE:", key);
+                allCustomers = cached.data;
+                console.log(`all: ${ JSON.stringify(allCustomers) }`);
+                filteredData = [...allCustomers];
+                renderTable(filteredData);
+                buildFilterList();
+                $("#customer-count").text(filteredData.length);
+                return;
+            }
+
+            $.ajax({
+                url: `?handler=LoadCustomerList&filter=${ encodeURIComponent(currentFilter) }`,
+                method: "POST",
+                contentType: "application/json",
+                headers: { "RequestVerificationToken": $("input[name='__RequestVerificationToken']").val() },
+                data: JSON.stringify({ DateFrom: df, DateTo: dt }),
+                success: (r) => {
+                    console.log(`res: ${ JSON.stringify(r) }`);
+                    if (r?.success && r.data?.length) {
+                        allCustomers = r.data;
+                        filteredData = [...allCustomers];
+                        customerCache[key] = {
+                            timestamp: Date.now(),
+                            data: r.data,
+                            count: r.count
+                        };
+                        renderTable(filteredData);
+                        buildFilterList();              // ✅ rebuild sau khi có data
+                        $("#customer-count").text(r.count ?? r.data.length);
+                    } else if (r?.success && r.data?.length === 0) {
+                        // Trường hợp success nhưng không có data
+                        allCustomers = [];
+                        filteredData = [];
+                        renderTable([]);
+                        buildFilterList();              // ✅ reset filter nếu rỗng
+                        $("#customer-count").text(0);
+                    } else {
+                        // Trường hợp success: false hoặc lỗi
+                        allCustomers = [];
+                        filteredData = [];
+                        renderTable([]);
+                        buildFilterList();              // ✅ reset filter nếu rỗng
+                        $("#customer-count").text(0);
+                        console.warn("Load customers failed:", r);
+                    }
+                }
+            });
+        }
+
+        function initCustomerTable() {
+            let sortState = 'none';
+            $(document).on('click', '.sortable', function () {
+                const $icon = $(this).find('.sort-icon');
+                const $rows = $('#customer-list-body tr').toArray();
+                if (sortState === 'none') sortState = 'asc';
+                else if (sortState === 'asc') sortState = 'desc';
+                else sortState = 'none';
+                $('.sort-icon').removeClass('fa-sort-up fa-sort-down').addClass('fa-sort');
+                if (sortState === 'asc') {
+                    $icon.removeClass('fa-sort fa-sort-down').addClass('fa-sort-up');
+                    $rows.sort((a, b) => {
+                        const nameA = $(a).find('.customer-name').text().toLowerCase();
+                        const nameB = $(b).find('.customer-name').text().toLowerCase();
+                        return nameA.localeCompare(nameB, 'vi');
+                    });
+                    $('#customer-list-body').append($rows);
+                } else if (sortState === 'desc') {
+                    $icon.removeClass('fa-sort fa-sort-up').addClass('fa-sort-down');
+                    $rows.sort((a, b) => {
+                        const nameA = $(a).find('.customer-name').text().toLowerCase();
+                        const nameB = $(b).find('.customer-name').text().toLowerCase();
+                        return nameB.localeCompare(nameA, 'vi');
+                    });
+                    $('#customer-list-body').append($rows);
+                } else {
+                    $icon.removeClass('fa-sort-up fa-sort-down').addClass('fa-sort');
+                    if (originalOrder && originalOrder.length > 0) {
+                        $('#customer-list-body').empty().append(originalOrder);
+                    }
+                }
+            });
+        }
+
+        function applyCurrentFilter() {
+            selectedFilters = [];
+            $('.filter-checkbox:checked').each(function () { selectedFilters.push($(this).val()); });
+            if (selectedFilters.length > 0) {
+                filteredData = allCustomers.filter(customer => {
+                    const source = customer.customerSource || '(blank)';
+                    return selectedFilters.includes(source);
+                });
+            } else {
+                filteredData = [...allCustomers];
+            }
+            renderTable(filteredData);
+            buildFilterList();
+            $("#customer-count").text(filteredData.length);
+        }
+
+        function cacheOriginalOrder() { originalOrder = $('#customer-list-body tr').toArray(); }
+
+        function renderTable(data) {
+            const tbody = $('#customer-list-body');
+            tbody.empty();
+            if (!data || data.length === 0) {
+                tbody.append(`
+                                                                                                                                                                                                                                                        <tr>
+                                                                                                                                                                                                                                                            <td colspan="3" class="empty-state">
+                                                                                                                                                                                                                                                                <i class="fas fa-inbox"></i>
+                                                                                                                                                                                                                                                                <p>Không tìm thấy khách hàng nào</p>
+                                                                                                                                                                                                                                                            </td>
+                                                                                                                                                                                                                                                        </tr>
+                                                                                                                                                                                                                                                    `);
+                return;
+            }
+            data.forEach((customer, index) => {
+                const initial = customer.name.charAt(0).toUpperCase();
+                const sourceDisplay = customer.customerSource
+                    ? `<span class="source-badge">${ customer.customerSource }</span>`
+                    : `<span class="source-badge blank">(blank)</span>`;
+                const row = `
+                                                                                                                                                                                                                                                        <tr>
+                                                                                                                                                                                                                                                            <td class="text-center text-muted fw-semibold">${ index + 1 }</td>
+                                                                                                                                                                                                                                                            <td>
+                                                                                                                                                                                                                                                                <div class="customer-info">
+                                                                                                                                                                                                                                                                    <div class="avatar">${ initial }</div>
+                                                                                                                                                                                                                                                                    <div class="customer-details">
+                                                                                                                                                                                                                                                                        <div class="customer-name">${ customer.name }</div>
+                                                                                                                                                                                                                                                                        <div class="customer-code">${ customer.id }</div>
+                                                                                                                                                                                                                                                                    </div>
+                                                                                                                                                                                                                                                                </div>
+                                                                                                                                                                                                                                                            </td>
+                                                                                                                                                                                                                                                            <td>${ sourceDisplay }</td>
+                                                                                                                                                                                                                                                        </tr>
+                                                                                                                                                                                                                                                    `;
+                tbody.append(row);
+            });
+            cacheOriginalOrder();
+        }
+
+        function buildFilterList(searchTerm = '') {
+            console.log("Sample customer:", allCustomers[0]);
+
+            const sources = {};
+            allCustomers.forEach(customer => {
+                const source = customer.customerSource || '(blank)';
+                sources[source] = (sources[source] || 0) + 1;
+            });
+            const filterList = $('#filterList');
+            filterList.empty();
+            const sortedSources = Object.keys(sources).sort((a, b) => {
+                if (a === '(blank)') return 1;
+                if (b === '(blank)') return -1;
+                return a.localeCompare(b);
+            });
+            const filteredSources = sortedSources.filter(source => source.toLowerCase().includes(searchTerm.toLowerCase()));
+            if (filteredSources.length === 0) {
+                filterList.append(`
+                                                            <div class="text-center py-3 text-muted" style="font-size: 13px;">
+                                                                <i class="fas fa-search mb-2"></i>
+                                                                <div>Không tìm thấy kết quả</div>
+                                                            </div>
+                                                        `);
+                return;
+            }
+            filteredSources.forEach(source => {
+                const checked = selectedFilters.includes(source) ? 'checked' : '';
+                console.log(source)
+                const displaySource = source === '(blank)' ? '<em style="color: #6c757d;">(blank)</em>' : source;
+                const item = `
+                                                            <div class="filter-item">
+                                                                <input type="checkbox" value="${ source }" ${ checked } class="filter-checkbox" id="filter-${ source.replace(/\s+/g, '-') }">
+                                                                <label for="filter-${ source.replace(/\s+/g, '-') }">${ displaySource }</label>
+                                                                <span class="filter-count">${ sources[source] }</span>
+                                                            </div>
+                                                        `;
+                filterList.append(item);
+            });
+            if (selectedFilters.length > 0) $('#filterIcon').addClass('active'); else $('#filterIcon').removeClass('active');
+        }
+    </script>
+}
