@@ -44,43 +44,9 @@ namespace VTTECHDEMO.Pages.Customers
 
                 await Task.WhenAll(customerTask, appointmentTask, revenueTask);
 
-                // 🔹 Đọc nội dung an toàn
-                async Task<T?> ReadSafeAsync<T>(HttpResponseMessage resp)
-                {
-                    if (!resp.IsSuccessStatusCode) 
-                    {
-                        _logger.LogWarning("❌ API call failed with status {StatusCode}", resp.StatusCode);
-                        return default;
-                    }
-                    
-                    try
-                    {
-                        var body = await resp.Content.ReadAsStringAsync();
-                        _logger.LogDebug("📄 API Response body: {Body}", body);
-                        
-                        if (string.IsNullOrEmpty(body))
-                        {
-                            _logger.LogWarning("❌ Empty response body");
-                            return default;
-                        }
-                        
-                        return JsonSerializer.Deserialize<T>(body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-                    }
-                    catch (JsonException ex)
-                    {
-                        _logger.LogError(ex, "❌ JSON deserialization error for type {Type}", typeof(T).Name);
-                        return default;
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex, "❌ Error reading response for type {Type}", typeof(T).Name);
-                        return default;
-                    }
-                }
-
-                var customerList = await ReadSafeAsync<CustomerList>(customerTask.Result);
-                var appointmentList = await ReadSafeAsync<AppointmentList>(appointmentTask.Result);
-                var revenueList = await ReadSafeAsync<RevenueList>(revenueTask.Result);
+                var customerList = await ApiClientHelper.ReadSafeAsync<CustomerList>(customerTask.Result);
+                var appointmentList = await ApiClientHelper.ReadSafeAsync<AppointmentList>(appointmentTask.Result);
+                var revenueList = await ApiClientHelper.ReadSafeAsync<RevenueList>(revenueTask.Result);
 
                 var fromDate = DateHelper.ToDate(request.DateFrom);
                 var toDate = DateHelper.ToDate(request.DateTo);
@@ -91,9 +57,9 @@ namespace VTTECHDEMO.Pages.Customers
                 var totalAppointments = appointmentList?.TotalDatas ?? 0;
                 var checkedIn = appointmentList?.Data?.Count(a => a.StatusName?.Contains("Đã Đến", StringComparison.OrdinalIgnoreCase) == true) ?? 0;
                 
-                // Handle revenue data safely
                 var totalRevenue = 0m;
                 var newCustRevenue = 0m;
+                var totalCost = 0m; 
                 
                 if (revenueList?.Data != null)
                 {
@@ -113,7 +79,7 @@ namespace VTTECHDEMO.Pages.Customers
                     _logger.LogWarning("⚠️ Revenue data is null, using default values");
                 }
 
-                var totalIncome = totalRevenue; // chưa trừ cost
+                var totalIncome = totalRevenue - totalCost; 
                 var result = new
                 {
                     ProfileTotal = totalProfiles,
@@ -128,22 +94,15 @@ namespace VTTECHDEMO.Pages.Customers
                     IncomePercent = totalIncome > 0 ? Math.Round(newCustRevenue * 100m / totalIncome, 2) : 0
                 };
 
-                // ✅ Cache lại
                 CacheHelper.SetCache(HttpContext.Session, cacheKey, result);
-                _logger.LogInformation("✅ Đã cache Stats {CacheKey}", cacheKey);
-
                 return new JsonResult(result);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "❌ Lỗi trong OnPostLoadStats");
                 return new JsonResult(new { error = ex.Message });
             }
         }
 
-        // =======================
-        // 👥 LOAD CUSTOMER LIST
-        // =======================
         public async Task<IActionResult> OnPostLoadCustomerList(
             [FromQuery] string? filter,
             [FromBody] CustomerListRequest request,
@@ -152,21 +111,17 @@ namespace VTTECHDEMO.Pages.Customers
             var client = ApiClientHelper.CreateClient(HttpContext, _clientFactory);
             var cacheKey = $"CustomerList_{filter}_{request.DateFrom}_{request.DateTo}";
 
-            // ⚡ Dùng cache nếu có
             if (!forceRefresh)
             {
                 var cached = CacheHelper.GetCache<List<Customer>>(HttpContext.Session, cacheKey);
                 if (cached != null)
                 {
-                    _logger.LogInformation("⚡ Dùng cache CustomerList cho {CacheKey}", cacheKey);
-                    _logger.LogInformation("Cached: {cached}", cached.Count);
                     return new JsonResult(new { success = true, data = cached, count = cached.Count });
                 }
             }
 
             try
             {
-                // 🔹 Gọi API chính
                 var response = await client.PostAsJsonAsync("Customer/GetList", new CustomerListRequest
                 {
                     DateFrom = request.DateFrom ?? "",
@@ -191,7 +146,6 @@ namespace VTTECHDEMO.Pages.Customers
                     return new JsonResult(new { success = false, data = new List<Customer>(), count = 0, error = "No data received" });
                 }
 
-                // 🔹 Lọc theo filter
                 var fromDate = DateHelper.ToDate(request.DateFrom);
                 var toDate = DateHelper.ToDate(request.DateTo);
                 if (fromDate == null || toDate == null)
@@ -211,7 +165,6 @@ namespace VTTECHDEMO.Pages.Customers
 
                 var result = filtered.ToList();
 
-                // ✅ Cache kết quả nhẹ
                 if (result.Count < 1000)
                 {
                     CacheHelper.SetCache(HttpContext.Session, cacheKey, result);

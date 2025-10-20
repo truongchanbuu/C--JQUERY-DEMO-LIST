@@ -46,8 +46,39 @@ public static class ApiClientHelper
         }
         catch
         {
-            // nếu API trả không đúng format
             return null;
         }
-    } 
+    }
+
+    public static async Task<T?>  ReadSafeAsync<T>(HttpResponseMessage resp)
+    {
+        if (!resp.IsSuccessStatusCode) 
+        {
+            return default;
+        }
+        
+        try
+        {
+            var body = await resp.Content.ReadAsStringAsync();
+
+            if (string.IsNullOrEmpty(body))
+            {
+
+                return default;
+            }
+            
+            return JsonSerializer.Deserialize<T>(body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        }
+        catch (JsonException ex)
+        {
+            Console.WriteLine("Json exception: ", ex);
+            return default;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Json exception: ", ex);
+            return default;
+        }
+    }
+
 }
