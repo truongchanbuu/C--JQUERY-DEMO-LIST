@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("VTTECHDEMO")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+7922d736e2c4eed5b83a4070f7cb959cd7527284")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+11d469501bc365edfa5ba5fdae05e44dfe3d9cac")]
 [assembly: System.Reflection.AssemblyProductAttribute("VTTECHDEMO")]
 [assembly: System.Reflection.AssemblyTitleAttribute("VTTECHDEMO")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
