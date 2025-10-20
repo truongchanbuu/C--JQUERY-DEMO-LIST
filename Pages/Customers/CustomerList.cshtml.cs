@@ -47,9 +47,35 @@ namespace VTTECHDEMO.Pages.Customers
                 // 🔹 Đọc nội dung an toàn
                 async Task<T?> ReadSafeAsync<T>(HttpResponseMessage resp)
                 {
-                    if (!resp.IsSuccessStatusCode) return default;
-                    var body = await resp.Content.ReadAsStringAsync();
-                    return JsonSerializer.Deserialize<T>(body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                    if (!resp.IsSuccessStatusCode) 
+                    {
+                        _logger.LogWarning("❌ API call failed with status {StatusCode}", resp.StatusCode);
+                        return default;
+                    }
+                    
+                    try
+                    {
+                        var body = await resp.Content.ReadAsStringAsync();
+                        _logger.LogDebug("📄 API Response body: {Body}", body);
+                        
+                        if (string.IsNullOrEmpty(body))
+                        {
+                            _logger.LogWarning("❌ Empty response body");
+                            return default;
+                        }
+                        
+                        return JsonSerializer.Deserialize<T>(body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                    }
+                    catch (JsonException ex)
+                    {
+                        _logger.LogError(ex, "❌ JSON deserialization error for type {Type}", typeof(T).Name);
+                        return default;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "❌ Error reading response for type {Type}", typeof(T).Name);
+                        return default;
+                    }
                 }
 
                 var customerList = await ReadSafeAsync<CustomerList>(customerTask.Result);
@@ -64,16 +90,28 @@ namespace VTTECHDEMO.Pages.Customers
                 var totalProfiles = customerList?.TotalDatas ?? 0;
                 var totalAppointments = appointmentList?.TotalDatas ?? 0;
                 var checkedIn = appointmentList?.Data?.Count(a => a.StatusName?.Contains("Đã Đến", StringComparison.OrdinalIgnoreCase) == true) ?? 0;
-                var totalRevenue = revenueList?.Data?.Sum(x => x.TotalPaid ?? x.Paid ?? 0m) ?? 0m;
+                
+                // Handle revenue data safely
+                var totalRevenue = 0m;
+                var newCustRevenue = 0m;
+                
+                if (revenueList?.Data != null)
+                {
+                    totalRevenue = revenueList.Data.Sum(x => x.TotalPaid ?? x.Paid ?? 0m);
+                    
+                    var newCustomers = customerList?.Data?
+                        .Where(c => c.DateOf?.FirstPaid >= fromDate && c.DateOf?.FirstPaid <= toDate)
+                        .ToList() ?? new();
 
-                var newCustomers = customerList?.Data?
-                    .Where(c => c.DateOf?.FirstPaid >= fromDate && c.DateOf?.FirstPaid <= toDate)
-                    .ToList() ?? new();
-
-                var newCustRevenue = newCustomers
-                    .Select(c => revenueList?.Data?.FirstOrDefault(r => r.CustID == c.ID))
-                    .Where(r => r != null)
-                    .Sum(r => r!.TotalPaid ?? r!.Paid ?? 0m);
+                    newCustRevenue = newCustomers
+                        .Select(c => revenueList.Data.FirstOrDefault(r => r.CustID == c.ID))
+                        .Where(r => r != null)
+                        .Sum(r => r!.TotalPaid ?? r!.Paid ?? 0m);
+                }
+                else
+                {
+                    _logger.LogWarning("⚠️ Revenue data is null, using default values");
+                }
 
                 var totalIncome = totalRevenue; // chưa trừ cost
                 var result = new
@@ -136,7 +174,10 @@ namespace VTTECHDEMO.Pages.Customers
                 });
 
                 if (!response.IsSuccessStatusCode)
-                    return new JsonResult(new { success = false, data = new List<Customer>(), count = 0 });
+                {
+                    _logger.LogWarning("❌ API call failed with status {StatusCode} for {CacheKey}", response.StatusCode, cacheKey);
+                    return new JsonResult(new { success = false, data = new List<Customer>(), count = 0, error = $"API Error: {response.StatusCode}" });
+                }
 
                 var json = await response.Content.ReadAsStringAsync();
                 var customerList = JsonSerializer.Deserialize<CustomerList>(json ?? "{}", new JsonSerializerOptions
@@ -145,13 +186,19 @@ namespace VTTECHDEMO.Pages.Customers
                 });
 
                 if (customerList?.Data == null)
-                    return new JsonResult(new { success = false, data = new List<Customer>(), count = 0 });
+                {
+                    _logger.LogWarning("❌ CustomerList.Data is null for {CacheKey}", cacheKey);
+                    return new JsonResult(new { success = false, data = new List<Customer>(), count = 0, error = "No data received" });
+                }
 
                 // 🔹 Lọc theo filter
                 var fromDate = DateHelper.ToDate(request.DateFrom);
                 var toDate = DateHelper.ToDate(request.DateTo);
                 if (fromDate == null || toDate == null)
-                    return new JsonResult(new { success = false, data = new List<Customer>(), count = 0 });
+                {
+                    _logger.LogWarning("❌ Invalid date range for {CacheKey}", cacheKey);
+                    return new JsonResult(new { success = false, data = new List<Customer>(), count = 0, error = "Invalid date range" });
+                }
 
                 IEnumerable<Customer> filtered = customerList.Data;
                 filtered = filter?.ToLower() switch
@@ -175,8 +222,8 @@ namespace VTTECHDEMO.Pages.Customers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "❌ Lỗi trong OnPostLoadCustomerList");
-                return new JsonResult(new { success = false, data = new List<Customer>(), count = 0 });
+                _logger.LogError(ex, "❌ Lỗi trong OnPostLoadCustomerList cho {CacheKey}", cacheKey);
+                return new JsonResult(new { success = false, data = new List<Customer>(), count = 0, error = ex.Message });
             }
         }
     }

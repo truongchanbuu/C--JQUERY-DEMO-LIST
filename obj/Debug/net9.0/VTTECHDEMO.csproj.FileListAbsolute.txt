@@ -29,6 +29,7 @@ C:\Users\truon\VTTECHDEMO\obj\Debug\net9.0\scopedcss\bundle\VTTECHDEMO.styles.cs
 C:\Users\truon\VTTECHDEMO\obj\Debug\net9.0\scopedcss\projectbundle\VTTECHDEMO.bundle.scp.css
 C:\Users\truon\VTTECHDEMO\obj\Debug\net9.0\compressed\vvy4yup900-61n19gt1b8.gz
 C:\Users\truon\VTTECHDEMO\obj\Debug\net9.0\compressed\22vg4ly2ju-xtxxf3hu2r.gz
+C:\Users\truon\VTTECHDEMO\obj\Debug\net9.0\compressed\zmnxmbqrqf-7lixmb9f35.gz
 C:\Users\truon\VTTECHDEMO\obj\Debug\net9.0\compressed\8yj6bsts0k-bqjiyaj88i.gz
 C:\Users\truon\VTTECHDEMO\obj\Debug\net9.0\compressed\9hh962hoiw-c2jlpeoesf.gz
 C:\Users\truon\VTTECHDEMO\obj\Debug\net9.0\compressed\b9xfz4tz21-erw9l3u2r3.gz
@@ -100,5 +101,4 @@ C:\Users\truon\VTTECHDEMO\obj\Debug\net9.0\refint\VTTECHDEMO.dll
 C:\Users\truon\VTTECHDEMO\obj\Debug\net9.0\VTTECHDEMO.pdb
 C:\Users\truon\VTTECHDEMO\obj\Debug\net9.0\VTTECHDEMO.genruntimeconfig.cache
 C:\Users\truon\VTTECHDEMO\obj\Debug\net9.0\ref\VTTECHDEMO.dll
-C:\Users\truon\VTTECHDEMO\obj\Debug\net9.0\compressed\zmnxmbqrqf-7lixmb9f35.gz
-C:\Users\truon\VTTECHDEMO\obj\Debug\net9.0\compressed\56sixjs2ws-p1gg1usn0k.gz
+C:\Users\truon\VTTECHDEMO\obj\Debug\net9.0\compressed\56sixjs2ws-2fmirgy534.gz

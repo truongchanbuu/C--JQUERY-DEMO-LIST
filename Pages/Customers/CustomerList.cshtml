@@ -127,7 +127,7 @@
     </header>
 
     <!-- ====== CUSTOMER LIST ====== -->
-    <div id="customer-list" class="card border-0 shadow-sm rounded-top-0">
+    <div id="c  ustomer-list" class="card border-0 shadow-sm rounded-top-0">
         <div class="card-body p-3 pt-0">
             <div class="d-flex justify-content-between align-items-center">
                 <div class="d-flex pb-3">
@@ -145,11 +145,15 @@
                     </div>
                 </div>
                 <div class="d-flex align-items-center gap-2">
+                    <button class="btn btn-sm btn-outline-primary" id="column-manager-btn">
+                        <i class="fa-solid fa-columns me-1"></i>Quản lý cột
+                    </button>
+                    <button class="btn btn-sm btn-outline-primary" id="refresh-data-btn" title="Làm mới dữ liệu">
+                        <i class="fa-solid fa-refresh me-1"></i>Làm mới
+                    </button>
                     <span class="small text-muted">Số lượng: <strong id="customer-count">0</strong></span>
                 </div>
             </div>
-
-
 
             <!-- Thêm wrapper để control overflow tốt hơn -->
             <div class="table-wrapper">
@@ -187,6 +191,47 @@
     </div>
 </section>
 
+<!-- Column Manager Modal -->
+<div class="modal fade" id="columnManagerModal" tabindex="-1" aria-labelledby="columnManagerModalLabel"
+    aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="columnManagerModalLabel">
+                    <i class="fa-solid fa-columns me-2"></i>Quản lý cột hiển thị
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6 class="fw-semibold mb-3">Cột có sẵn</h6>
+                        <div id="available-columns" class="column-list">
+                            <!-- Available columns will be populated here -->
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="fw-semibold mb-3">Cột đang hiển thị</h6>
+                        <div id="visible-columns" class="column-list">
+                            <!-- Visible columns will be populated here -->
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <small class="text-muted">
+                        <i class="fa-solid fa-info-circle me-1"></i>
+                        Kéo thả để sắp xếp thứ tự cột. Click để thêm/bỏ cột.
+                    </small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="button" class="btn btn-primary" id="apply-columns">Áp dụng</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
     <!-- Air Datepicker -->
     <script src="https://cdn.jsdelivr.net/npm/air-datepicker@3.5.2/air-datepicker.js"></script>
@@ -204,35 +249,273 @@
         let selectedFilters = [];
         let filteredData = [];
 
+        // 🔧 User State Management
+        const USER_STATE_KEY = 'customerListUserState';
+
+        function saveUserState() {
+            const state = {
+                currentFilter: currentFilter,
+                selectedFilters: selectedFilters,
+                dateFrom: $("#dateFrom").val(),
+                dateTo: $("#dateTo").val(),
+                quickRange: getCurrentQuickRange(),
+                visibleColumns: visibleColumns,
+                columnFilters: columnFilters,
+                timestamp: Date.now()
+            };
+
+            console.log("💾 Saving user state:", state);
+            localStorage.setItem(USER_STATE_KEY, JSON.stringify(state));
+            console.log("💾 Saved user state:", state);
+        }
+
+        function loadUserState() {
+            try {
+                const saved = localStorage.getItem(USER_STATE_KEY);
+                if (!saved) return null;
+
+                const state = JSON.parse(saved);
+                console.log(`state: ${ state }`);
+
+                const maxAge = 24 * 60 * 60 * 1000; // 24 hours
+                if (Date.now() - state.timestamp > maxAge) {
+                    console.log("🗑️ User state expired, clearing...");
+                    localStorage.removeItem(USER_STATE_KEY);
+                    return null;
+                }
+
+                console.log("📂 Loaded user state:", state);
+                return state;
+            } catch (error) {
+                console.error("❌ Error loading user state:", error);
+                localStorage.removeItem(USER_STATE_KEY);
+                return null;
+            }
+        }
+
+        function getCurrentQuickRange() {
+            const btnText = $("#date-range-btn").text().trim();
+            const rangeMap = {
+                'Hôm nay': 'today',
+                '1 tháng': '1month',
+                '3 tháng': '3months',
+                '6 tháng': '6months',
+                '1 năm': '1year'
+            };
+            return rangeMap[btnText] || 'today';
+        }
+
+        function applyUserState(state) {
+            if (!state) return;
+
+            // Restore filter
+            if (state.currentFilter) {
+                currentFilter = state.currentFilter;
+                $(".filter-btn").removeClass("active btn-outline-success").addClass("btn-outline-secondary");
+                $(`.filter-btn[data-filter="${ currentFilter }"]`)
+                    .removeClass("btn-outline-secondary")
+                    .addClass("active btn-outline-success");
+                $(".list-subtitle").text(subTitleMap[currentFilter]);
+            }
+
+            // Restore selected filters
+            if (state.selectedFilters) {
+                selectedFilters = state.selectedFilters;
+            }
+
+            if (state.dateFrom && state.dateTo) {
+                const fromDate = new Date(state.dateFrom);
+                const toDate = new Date(state.dateTo);
+                setRange(fromDate, toDate, false); // ❌ không lưu lại state
+
+                // đồng bộ highlight cho picker
+                if (window.datePicker) {
+                    datePicker.selectDate([fromDate, toDate]);
+                }
+            }
+
+            // Restore quick range button
+            if (state.quickRange) {
+                const rangeLabels = {
+                    'today': 'Hôm nay',
+                    '1month': '1 tháng',
+                    '3months': '3 tháng',
+                    '6months': '6 tháng',
+                    '1year': '1 năm'
+                };
+                $("#date-range-btn").text(rangeLabels[state.quickRange] || 'Hôm nay');
+            }
+
+            // Restore visible columns
+            if (state.visibleColumns && Array.isArray(state.visibleColumns)) {
+                visibleColumns = state.visibleColumns;
+            }
+
+            // Restore column filters
+            if (state.columnFilters) {
+                columnFilters = state.columnFilters;
+            }
+
+            console.log("✅ Applied user state successfully");
+        }
+
+        function clearUserState() {
+            localStorage.removeItem(USER_STATE_KEY);
+            console.log("🗑️ Cleared user state");
+        }
+
+        // 🔧 Dynamic Columns Configuration
+        const availableColumns = {
+            'name': { label: 'Tên khách hàng', type: 'text', filterable: true, icon: 'fa-user' },
+            'code': { label: 'Mã khách hàng', type: 'text', filterable: true, icon: 'fa-hashtag' },
+            'phone': { label: 'Số điện thoại', type: 'text', filterable: true, icon: 'fa-phone' },
+            'email': { label: 'Email', type: 'text', filterable: true, icon: 'fa-envelope' },
+            'customerSource': { label: 'Nguồn', type: 'text', filterable: true, icon: 'fa-source' },
+            'customerGroup': { label: 'Nhóm khách hàng', type: 'text', filterable: true, icon: 'fa-users' },
+            'gender': { label: 'Giới tính', type: 'text', filterable: true, icon: 'fa-venus-mars' },
+            'city': { label: 'Thành phố', type: 'text', filterable: true, icon: 'fa-city' },
+            'district': { label: 'Quận/Huyện', type: 'text', filterable: true, icon: 'fa-map-marker' },
+            'caringStaffCode': { label: 'Nhân viên chăm sóc', type: 'text', filterable: true, icon: 'fa-user-tie' },
+            'staffCode': { label: 'Nhân viên tư vấn', type: 'text', filterable: true, icon: 'fa-user-check' },
+            'createdDate': { label: 'Ngày tạo', type: 'date', filterable: true, icon: 'fa-calendar-plus' },
+            'firstPaid': { label: 'Ngày thanh toán đầu tiên', type: 'date', filterable: false, icon: 'fa-credit-card' },
+            'lastCheckin': { label: 'Lần check-in cuối', type: 'date', filterable: false, icon: 'fa-calendar-check' },
+            'lastTreatment': { label: 'Điều trị cuối', type: 'date', filterable: false, icon: 'fa-stethoscope' }
+        };
+
+        // Default visible columns
+        let visibleColumns = ['name', 'customerSource'];
+        let columnFilters = {}; // Store filters for each column
+
         $(function () {
-            renderTable(filteredData);
-            buildFilterList();
-            $("#customer-count").text(filteredData.length);
+            try {
+                console.log("🚀 Initializing CustomerList...");
 
-            bindDateRangeEvents();
-            bindFilterEvents();
+                // Ẩn modal, clear filter còn sót
+                $('.modal').modal('hide');
+                $('.dynamic-filter-dropdown').remove();
 
-            initPicker();
-            initCustomerTable();
-            updateRange("today");
-            @* loadStats(); *@
+                const userState = loadUserState();
+                let from = new Date();
+                let to = new Date();
+
+                if (userState?.dateFrom && userState?.dateTo) {
+                    from = new Date(userState.dateFrom);
+                    to = new Date(userState.dateTo);
+                    console.log("📦 Restored range from state:", { from, to });
+                } else {
+                    console.log("🆕 No saved range found, using today");
+                }
+
+                let datePicker = initPicker(from, to);
+
+                // 🧩 3️⃣ Áp dụng toàn bộ UI state (filters, columns, quick range,…)
+                if (userState) {
+                    applyUserState(userState);
+                } else {
+                    // Nếu chưa có state, đặt mặc định là "today"
+                    updateRange("today");
+                }
+
+                // 🧩 4️⃣ Các phần khởi tạo khác
+                loadColumnConfig();
+                renderTable(filteredData);
+                buildFilterList();
+                $("#customer-count").text(filteredData.length);
+
+                bindDateRangeEvents();
+                bindFilterEvents();
+                bindColumnManagerEvents();
+                addClearStateButton();
+                initCustomerTable();
+
+                // 🧩 5️⃣ Sau khi đã có ngày chính xác mới gọi BE
+                console.log("📡 Calling BE with date range:", {
+                    from: $("#dateFrom").val(),
+                    to: $("#dateTo").val()
+                });
+
+                loadStats();
                 loadCustomers();
+
+                // Debug hiển thị table
+                setTimeout(() => {
+                    const table = $('#customerTable');
+                    console.log("🔍 Table visibility check:", {
+                        exists: table.length > 0,
+                        visible: table.is(':visible'),
+                        height: table.height(),
+                        width: table.width(),
+                        offset: table.offset()
+                    });
+                }, 1000);
+
+            } catch (error) {
+                console.error("❌ Error during initialization:", error);
+                updateRange("today");
+                loadCustomers();
+            }
         });
 
         function bindDateRangeEvents() {
+            // Khi chọn một khoảng nhanh (Hôm nay / 1 tháng / 3 tháng ...)
             $(document).on("click", ".date-range-option", function (e) {
                 e.preventDefault();
                 e.stopPropagation();
+
                 const range = $(this).data("range");
                 const label = $(this).text().trim();
+
+                // 🔹 Cập nhật nhãn button
                 $("#date-range-btn").text(label);
-                updateRange(range);
-                @* loadStats(); *@
-                    loadCustomers();
+
+                // 🔹 Tính lại khoảng thời gian
+                const today = stripTime(new Date());
+                let from = today, to = today;
+
+                switch (range) {
+                    case "1month":
+                        from = new Date(today.getFullYear(), today.getMonth() - 1, today.getDate());
+                        break;
+                    case "3months":
+                        from = new Date(today.getFullYear(), today.getMonth() - 3, today.getDate());
+                        break;
+                    case "6months":
+                        from = new Date(today.getFullYear(), today.getMonth() - 6, today.getDate());
+                        break;
+                    case "1year":
+                        from = new Date(today.getFullYear() - 1, today.getMonth(), today.getDate());
+                        break;
+                    default:
+                        from = today;
+                        to = today;
+                        break;
+                }
+
+                // 🔹 Gọi setRange (và lưu state)
+                setRange(from, to, true);
+
+                // 🔹 Đồng bộ với AirDatepicker highlight
+                if (window.datePicker) {
+                    datePicker.selectDate([from, to]);
+                }
+
+                // 🔹 Gọi load data
+                loadStats();
+                loadCustomers();
+
+                // 🔹 Ẩn dropdown sau khi chọn
                 setTimeout(() => {
                     $('.dropdown-menu').removeClass('show');
                     $('.btn-group').removeClass('show');
-                }, 100);
+                }, 150);
+            });
+
+            $(document).on("click", function (e) {
+                if (!$(e.target).closest('.btn-group').length) {
+                    $('.dropdown-menu').removeClass('show');
+                    $('.btn-group').removeClass('show');
+                }
             });
         }
 
@@ -264,7 +547,98 @@
 
             $(document).on('change', '.filter-checkbox', function () {
                 applyCurrentFilter();
+                saveUserState(); // 💾 Save state
             });
+        }
+
+        // 🔧 Column Manager Functions
+        function loadColumnConfig() {
+            const saved = localStorage.getItem('customerColumns');
+            if (saved) {
+                visibleColumns = JSON.parse(saved);
+            }
+        }
+
+        function saveColumnConfig() {
+            localStorage.setItem('customerColumns', JSON.stringify(visibleColumns));
+        }
+
+        function bindColumnManagerEvents() {
+            $(document).on('click', '#column-manager-btn', function () {
+                populateColumnManager();
+                $('#columnManagerModal').modal('show');
+            });
+
+            $(document).on('click', '.column-item', function () {
+                const columnKey = $(this).data('column');
+                toggleColumn(columnKey);
+            });
+
+            $(document).on('click', '#apply-columns', function () {
+                saveColumnConfig();
+                renderTable(filteredData);
+                saveUserState(); // 💾 Save state
+                $('#columnManagerModal').modal('hide');
+            });
+
+            $(document).on('click', '#refresh-data-btn', function () {
+                const df = $("#dateFrom").val();
+                const dt = $("#dateTo").val();
+                const key = `${ currentFilter }_${ df }_${ dt }`;
+
+                // Clear both frontend and backend cache
+                delete customerCache[key];
+                console.log("🗑️ Cleared cache for:", key);
+
+                // Show loading state
+                $(this).prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin me-1 text-success"></i>Đang tải...');
+
+                // Force refresh
+                loadCustomers(true);
+
+                // Re-enable button after a delay
+                setTimeout(() => {
+                    $(this).prop('disabled', false).html('<i class="fa-solid fa-refresh me-1"></i>Làm mới');
+                }, 2000);
+            });
+        }
+
+        function populateColumnManager() {
+            const availableContainer = $('#available-columns');
+            const visibleContainer = $('#visible-columns');
+
+            availableContainer.empty();
+            visibleContainer.empty();
+
+            Object.keys(availableColumns).forEach(key => {
+                const column = availableColumns[key];
+                const isVisible = visibleColumns.includes(key);
+
+                const item = $(`
+                                                                                                            <div class="column-item ${ isVisible ? 'visible' : '' }" data-column="${ key }">
+                                                                                                                <i class="fa-solid ${ column.icon }"></i>
+                                                                                                                <span class="column-label">${ column.label }</span>
+                                                                                                                <span class="column-type">${ column.type }</span>
+                                                                                                                ${ column.filterable ? '<span class="filterable-badge">Filter</span>' : '' }
+                                                                                                            </div>
+                                                                                                        `);
+
+                if (isVisible) {
+                    visibleContainer.append(item);
+                } else {
+                    availableContainer.append(item);
+                }
+            });
+        }
+
+        function toggleColumn(columnKey) {
+            const index = visibleColumns.indexOf(columnKey);
+            if (index > -1) {
+                visibleColumns.splice(index, 1);
+            } else {
+                visibleColumns.push(columnKey);
+            }
+            populateColumnManager();
         }
 
         let currentFilter = "appointment";
@@ -275,37 +649,51 @@
             $(this).removeClass("btn-outline-secondary").addClass("active btn-outline-success");
             currentFilter = $(this).data("filter");
             $(".list-subtitle").text(subTitleMap[currentFilter]);
-            @* loadStats(); *@
-                loadCustomers();
+            loadStats();
+            loadCustomers();
+            saveUserState(); // 💾 Save state
         });
 
-        function initPicker() {
-            new AirDatepicker("#date-range-display", {
+        function initPicker(defaultFrom, defaultTo) {
+            return new AirDatepicker("#date-range-display", {
                 range: true,
                 autoClose: true,
                 dateFormat: "dd.MM.yyyy",
                 multipleDatesSeparator: " đến ",
                 locale: AirDatepicker.locales.vi,
-                onSelect({ date, formattedDate, datepicker }) {
+                selectedDates: [defaultFrom, defaultTo],
+                onSelect({ datepicker }) {
                     const dates = datepicker.selectedDates;
                     if (dates.length === 2) {
                         setRange(dates[0], dates[1]);
-                        @* loadStats(); *@
-                            loadCustomers();
+                        loadStats();
+                        loadCustomers();
                     }
-                },
+                }
             });
-            const today = new Date();
-            setRange(today, today);
         }
 
-        function updateRange(range) { const today = stripTime(new Date()); let from = today, to = today; if (range === "1month") from = new Date(today.getFullYear(), today.getMonth() - 1, today.getDate()); else if (range === "3months") from = new Date(today.getFullYear(), today.getMonth() - 3, today.getDate()); else if (range === "6months") from = new Date(today.getFullYear(), today.getMonth() - 6, today.getDate()); else if (range === "1year") from = new Date(today.getFullYear() - 1, today.getMonth(), today.getDate()); setRange(from, to); }
+        function updateRange(range) {
+            const today = stripTime(new Date());
+            let from = today, to = today;
+            if (range === "1month") from = new Date(today.getFullYear(), today.getMonth() - 1, today.getDate());
+            else if (range === "3months") from = new Date(today.getFullYear(), today.getMonth() - 3, today.getDate());
+            else if (range === "6months") from = new Date(today.getFullYear(), today.getMonth() - 6, today.getDate());
+            else if (range === "1year") from = new Date(today.getFullYear() - 1, today.getMonth(), today.getDate());
+            saveUserState();
+        }
 
-        function setRange(from, to) {
+        function setRange(from, to, shouldSave = true) {
+            if (!(from instanceof Date) || !(to instanceof Date) || isNaN(from) || isNaN(to)) {
+                console.warn("⛔ Invalid date range", { from, to });
+                return;
+            }
+
             $("#dateFrom").val(apiDate(from));
             $("#dateTo").val(apiDate(to));
             $("#date-range-display").val(`${ fmt(from) } đến ${ fmt(to) }`);
             $("#checkin-date-from").text(fmt(from));
+
             if (from.getTime() !== to.getTime()) {
                 $("#checkin-date-separator").show();
                 $("#checkin-date-to").text(fmt(to)).show();
@@ -313,6 +701,8 @@
                 $("#checkin-date-separator").hide();
                 $("#checkin-date-to").text("").hide();
             }
+
+            if (shouldSave) saveUserState();
         }
 
         function loadStats() {
@@ -337,27 +727,40 @@
 
         const customerCache = {};
 
-        function loadCustomers() {
+        function loadCustomers(forceRefresh = false) {
+            console.log("🔄 loadCustomers called with forceRefresh:", forceRefresh);
             const df = $("#dateFrom").val();
             const dt = $("#dateTo").val();
             const key = `${ currentFilter }_${ df }_${ dt }`;
             const now = Date.now();
 
+            console.log("📊 Request params:", { df, dt, key, currentFilter });
+
             const cached = customerCache[key];
             console.log(`cached: ${ JSON.stringify(cached) }`);
-            if (cached && now - cached.timestamp < 300000) {
+
+            // ✅ Chỉ dùng cache nếu:
+            // 1. Không force refresh
+            // 2. Cache tồn tại
+            // 3. Cache chưa hết hạn (5 phút)
+            // 4. Cache là success response (có data thực sự)
+            if (!forceRefresh && cached && now - cached.timestamp < 300000 && cached.isSuccess) {
                 console.log("⚡ Dùng cache FE:", key);
                 allCustomers = cached.data;
                 console.log(`all: ${ JSON.stringify(allCustomers) }`);
-                filteredData = [...allCustomers];
-                renderTable(filteredData);
+                applyAllFilters();
                 buildFilterList();
-                $("#customer-count").text(filteredData.length);
                 return;
             }
 
+            // ❌ Nếu cache không hợp lệ, xóa nó
+            if (cached && (!cached.isSuccess || now - cached.timestamp >= 300000)) {
+                console.log("🗑️ Xóa cache không hợp lệ:", key);
+                delete customerCache[key];
+            }
+
             $.ajax({
-                url: `?handler=LoadCustomerList&filter=${ encodeURIComponent(currentFilter) }`,
+                url: `?handler=LoadCustomerList&filter=${ encodeURIComponent(currentFilter) }&forceRefresh=${ forceRefresh }`,
                 method: "POST",
                 contentType: "application/json",
                 headers: { "RequestVerificationToken": $("input[name='__RequestVerificationToken']").val() },
@@ -365,32 +768,47 @@
                 success: (r) => {
                     console.log(`res: ${ JSON.stringify(r) }`);
                     if (r?.success && r.data?.length) {
+                        // ✅ Chỉ cache khi có data thực sự
                         allCustomers = r.data;
-                        filteredData = [...allCustomers];
                         customerCache[key] = {
                             timestamp: Date.now(),
                             data: r.data,
-                            count: r.count
+                            count: r.count,
+                            isSuccess: true
                         };
-                        renderTable(filteredData);
-                        buildFilterList();              // ✅ rebuild sau khi có data
-                        $("#customer-count").text(r.count ?? r.data.length);
+                        applyAllFilters();
+                        buildFilterList();
                     } else if (r?.success && r.data?.length === 0) {
-                        // Trường hợp success nhưng không có data
+                        // ✅ Không cache empty data, chỉ hiển thị
                         allCustomers = [];
                         filteredData = [];
-                        renderTable([]);
-                        buildFilterList();              // ✅ reset filter nếu rỗng
+                        applyAllFilters();
+                        buildFilterList();
                         $("#customer-count").text(0);
+                        console.log("No data found for this date range");
                     } else {
-                        // Trường hợp success: false hoặc lỗi
+                        // ❌ Không cache error responses
                         allCustomers = [];
                         filteredData = [];
-                        renderTable([]);
-                        buildFilterList();              // ✅ reset filter nếu rỗng
+                        applyAllFilters();
+                        buildFilterList();
                         $("#customer-count").text(0);
                         console.warn("Load customers failed:", r);
+
+                        // Clear any existing cache for this key
+                        delete customerCache[key];
                     }
+                },
+                error: (xhr, status, error) => {
+                    console.error("AJAX Error:", { xhr, status, error });
+                    allCustomers = [];
+                    filteredData = [];
+                    applyAllFilters();
+                    buildFilterList();
+                    $("#customer-count").text(0);
+
+                    // Clear cache on error
+                    delete customerCache[key];
                 }
             });
         }
@@ -432,14 +850,30 @@
         function applyCurrentFilter() {
             selectedFilters = [];
             $('.filter-checkbox:checked').each(function () { selectedFilters.push($(this).val()); });
+
+            let filtered = [...allCustomers];
+
+            // Apply source filter (legacy)
             if (selectedFilters.length > 0) {
-                filteredData = allCustomers.filter(customer => {
+                filtered = filtered.filter(customer => {
                     const source = customer.customerSource || '(blank)';
                     return selectedFilters.includes(source);
                 });
-            } else {
-                filteredData = [...allCustomers];
             }
+
+            // Apply dynamic column filters
+            Object.keys(columnFilters).forEach(columnKey => {
+                const selectedValues = columnFilters[columnKey];
+                if (selectedValues.length > 0) {
+                    filtered = filtered.filter(customer => {
+                        const value = getCustomerFieldValue(customer, columnKey);
+                        const displayValue = value || '(blank)';
+                        return selectedValues.includes(displayValue);
+                    });
+                }
+            });
+
+            filteredData = filtered;
             renderTable(filteredData);
             buildFilterList();
             $("#customer-count").text(filteredData.length);
@@ -448,42 +882,295 @@
         function cacheOriginalOrder() { originalOrder = $('#customer-list-body tr').toArray(); }
 
         function renderTable(data) {
+            console.log(`🔍 renderTable called with ${ data?.length || 0 } items`);
             const tbody = $('#customer-list-body');
+            const thead = $('#customerTable thead');
+
+            // Clear existing content
             tbody.empty();
+
+            // Generate dynamic header
+            generateTableHeader();
+
             if (!data || data.length === 0) {
+                console.log("🔍 No data to render, showing empty state");
+                const colspan = visibleColumns.length + 1; // +1 for index column
                 tbody.append(`
-                                                                                                                                                                                                                                                        <tr>
-                                                                                                                                                                                                                                                            <td colspan="3" class="empty-state">
-                                                                                                                                                                                                                                                                <i class="fas fa-inbox"></i>
-                                                                                                                                                                                                                                                                <p>Không tìm thấy khách hàng nào</p>
-                                                                                                                                                                                                                                                            </td>
-                                                                                                                                                                                                                                                        </tr>
-                                                                                                                                                                                                                                                    `);
+                                                                                                            <tr>
+                                                                                                                <td colspan="${ colspan }" class="empty-state">
+                                                                                                                    <i class="fas fa-inbox"></i>
+                                                                                                                    <p>Không tìm thấy khách hàng nào</p>
+                                                                                                                </td>
+                                                                                                            </tr>
+                                                                                                        `);
                 return;
             }
+
+            console.log(`🔍 Rendering ${ data.length } customers`);
             data.forEach((customer, index) => {
-                const initial = customer.name.charAt(0).toUpperCase();
-                const sourceDisplay = customer.customerSource
-                    ? `<span class="source-badge">${ customer.customerSource }</span>`
-                    : `<span class="source-badge blank">(blank)</span>`;
-                const row = `
-                                                                                                                                                                                                                                                        <tr>
-                                                                                                                                                                                                                                                            <td class="text-center text-muted fw-semibold">${ index + 1 }</td>
-                                                                                                                                                                                                                                                            <td>
-                                                                                                                                                                                                                                                                <div class="customer-info">
-                                                                                                                                                                                                                                                                    <div class="avatar">${ initial }</div>
-                                                                                                                                                                                                                                                                    <div class="customer-details">
-                                                                                                                                                                                                                                                                        <div class="customer-name">${ customer.name }</div>
-                                                                                                                                                                                                                                                                        <div class="customer-code">${ customer.id }</div>
-                                                                                                                                                                                                                                                                    </div>
-                                                                                                                                                                                                                                                                </div>
-                                                                                                                                                                                                                                                            </td>
-                                                                                                                                                                                                                                                            <td>${ sourceDisplay }</td>
-                                                                                                                                                                                                                                                        </tr>
-                                                                                                                                                                                                                                                    `;
+                const row = generateTableRow(customer, index);
                 tbody.append(row);
             });
             cacheOriginalOrder();
+        }
+
+        function generateTableHeader() {
+            const thead = $('#customerTable thead');
+            thead.empty();
+
+            let headerRow = '<tr><th style="width:60px;" class="text-center">#</th>';
+
+            visibleColumns.forEach(columnKey => {
+                const column = availableColumns[columnKey];
+                const filterIcon = column.filterable ?
+                    `<i class="fas fa-filter filter-icon" data-column="${ columnKey }" style="cursor:pointer;"></i>` : '';
+
+                headerRow += `
+                                                                                                            <th class="sortable" data-sort="${ columnKey }">
+                                                                                                                <i class="fa-solid ${ column.icon } me-1"></i>${ column.label }
+                                                                                                                ${ filterIcon }
+                                                                                                            </th>
+                                                                                                        `;
+            });
+
+            headerRow += '</tr>';
+            thead.append(headerRow);
+
+            // Bind filter events for dynamic columns
+            bindDynamicFilterEvents();
+        }
+
+        function generateTableRow(customer, index) {
+            console.log(`🔍 generateTableRow: customer ${ index }`, customer);
+            let row = `<tr><td class="text-center text-muted fw-semibold">${ index + 1 }</td>`;
+
+            visibleColumns.forEach(columnKey => {
+                const value = getCustomerFieldValue(customer, columnKey);
+                const displayValue = formatFieldValue(value, columnKey, customer);
+
+                row += `<td>${ displayValue }</td>`;
+            });
+
+            row += '</tr>';
+            return row;
+        }
+
+        function getCustomerFieldValue(customer, fieldKey) {
+            switch (fieldKey) {
+                case 'name': return customer.name || '';
+                case 'code': return customer.code || '';
+                case 'phone': return customer.phone || '';
+                case 'email': return customer.email || '';
+                case 'customerSource': return customer.customerSource || '';
+                case 'customerGroup': return customer.customerGroup || '';
+                case 'gender': return customer.gender || '';
+                case 'city': return customer.city || '';
+                case 'district': return customer.district || '';
+                case 'caringStaffCode': return customer.caringStaffCode || '';
+                case 'staffCode': return customer.staffCode || '';
+                case 'createdDate': return customer.createdDate;
+                case 'firstPaid': return customer.dateOf?.firstPaid;
+                case 'lastCheckin': return customer.dateOf?.lastCheckin;
+                case 'lastTreatment': return customer.dateOf?.lastTreatment;
+                default: return '';
+            }
+        }
+
+        function formatFieldValue(value, fieldKey, customer = null) {
+            try {
+                console.log(`🔍 formatFieldValue: ${ fieldKey } = ${ value }`);
+
+                if (!value) return '<span class="text-muted">-</span>';
+
+                const column = availableColumns[fieldKey];
+
+                if (column.type === 'date') {
+                    if (value instanceof Date || typeof value === 'string') {
+                        const date = new Date(value);
+                        return fmt(date);
+                    }
+                    return '<span class="text-muted">-</span>';
+                }
+
+                if (fieldKey === 'customerSource') {
+                    return `<span class="source-badge">${ value }</span>`;
+                }
+
+                if (fieldKey === 'name') {
+                    const initial = value.charAt(0).toUpperCase();
+                    return `
+                                                                                                                <div class="customer-info">
+                                                                                                                    <div class="avatar">${ initial }</div>
+                                                                                                                    <div class="customer-details">
+                                                                                                                        <div class="customer-name">${ value }</div>
+                                                                                                                        <div class="customer-code">${ customer?.id || '' }</div>
+                                                                                                                    </div>
+                                                                                                                </div>
+                                                                                                            `;
+                }
+
+                return value;
+            } catch (error) {
+                console.error(`❌ Error in formatFieldValue for ${ fieldKey }:`, error);
+                return '<span class="text-muted">-</span>';
+            }
+        }
+
+        // 🔧 Dynamic Filter Functions
+        function bindDynamicFilterEvents() {
+            $(document).off('click', '.filter-icon[data-column]');
+            $(document).on('click', '.filter-icon[data-column]', function (e) {
+                e.stopPropagation();
+                const columnKey = $(this).data('column');
+                showDynamicFilter(columnKey, $(this));
+            });
+
+            $(document).on('click', function (e) {
+                if (!$(e.target).closest('.dynamic-filter-dropdown').length) {
+                    $('.dynamic-filter-dropdown').removeClass('show');
+                }
+            });
+        }
+
+        function showDynamicFilter(columnKey, triggerElement) {
+            // Remove existing dropdowns
+            $('.dynamic-filter-dropdown').remove();
+
+            const column = availableColumns[columnKey];
+            const values = getUniqueValuesForColumn(columnKey);
+
+            const dropdown = $(`
+                                                                                                        <div class="dynamic-filter-dropdown show">
+                                                                                                            <div class="dynamic-filter-header">
+                                                                                                                <span><i class="fa-solid ${ column.icon } me-1"></i>Lọc theo ${ column.label }</span>
+                                                                                                                <i class="fas fa-times close-icon" style="cursor:pointer;"></i>
+                                                                                                            </div>
+                                                                                                            <div class="dynamic-filter-search">
+                                                                                                                <input type="text" class="form-control form-control-sm" placeholder="Tìm kiếm..." data-column="${ columnKey }">
+                                                                                                            </div>
+                                                                                                            <div class="dynamic-filter-list" data-column="${ columnKey }">
+                                                                                                                ${ generateFilterItems(values, columnKey) }
+                                                                                                            </div>
+                                                                                                        </div>
+                                                                                                    `);
+
+            // Position dropdown
+            const triggerOffset = triggerElement.offset();
+            const triggerHeight = triggerElement.outerHeight();
+
+            dropdown.css({
+                position: 'absolute',
+                top: triggerOffset.top + triggerHeight + 5,
+                left: triggerOffset.left,
+                minWidth: '200px'
+            });
+
+            $('body').append(dropdown);
+
+            // Bind events
+            dropdown.find('.close-icon').on('click', function () {
+                dropdown.remove();
+            });
+
+            dropdown.find('input').on('input', function () {
+                const searchTerm = $(this).val();
+                filterDynamicFilterItems(columnKey, searchTerm);
+            });
+
+            dropdown.find('.dynamic-filter-item input[type="checkbox"]').on('change', function () {
+                applyDynamicColumnFilter(columnKey);
+            });
+        }
+
+        function getUniqueValuesForColumn(columnKey) {
+            const values = {};
+            allCustomers.forEach(customer => {
+                const value = getCustomerFieldValue(customer, columnKey);
+                const displayValue = value || '(blank)';
+                values[displayValue] = (values[displayValue] || 0) + 1;
+            });
+            return values;
+        }
+
+        function generateFilterItems(values, columnKey) {
+            const sortedValues = Object.keys(values).sort((a, b) => {
+                if (a === '(blank)') return 1;
+                if (b === '(blank)') return -1;
+                return a.localeCompare(b);
+            });
+
+            return sortedValues.map(value => {
+                const checked = columnFilters[columnKey] && columnFilters[columnKey].includes(value) ? 'checked' : '';
+                const displayValue = value === '(blank)' ? '<em style="color: #6c757d;">(blank)</em>' : value;
+
+                return `
+                                                                                                            <div class="dynamic-filter-item">
+                                                                                                                <label style="cursor:pointer; margin:0; flex:1;">
+                                                                                                                    <input type="checkbox" value="${ value }" ${ checked } data-column="${ columnKey }">
+                                                                                                                    ${ displayValue }
+                                                                                                                </label>
+                                                                                                                <span class="dynamic-filter-count">${ values[value] }</span>
+                                                                                                            </div>
+                                                                                                        `;
+            }).join('');
+        }
+
+        function filterDynamicFilterItems(columnKey, searchTerm) {
+            const container = $(`.dynamic-filter-list[data-column="${ columnKey }"]`);
+            const items = container.find('.dynamic-filter-item');
+
+            items.each(function () {
+                const text = $(this).text().toLowerCase();
+                const matches = text.includes(searchTerm.toLowerCase());
+                $(this).toggle(matches);
+            });
+        }
+
+        function applyDynamicColumnFilter(columnKey) {
+            const checkedValues = $(`.dynamic-filter-dropdown input[data-column="${ columnKey }"]:checked`).map(function () {
+                return $(this).val();
+            }).get();
+
+            if (!columnFilters[columnKey]) {
+                columnFilters[columnKey] = [];
+            }
+
+            if (checkedValues.length === 0) {
+                delete columnFilters[columnKey];
+            } else {
+                columnFilters[columnKey] = checkedValues;
+            }
+
+            applyAllFilters();
+            saveUserState(); // 💾 Save state
+        }
+
+        function applyAllFilters() {
+            let filtered = [...allCustomers];
+
+            // Apply source filter (legacy)
+            if (selectedFilters.length > 0) {
+                filtered = filtered.filter(customer => {
+                    const source = customer.customerSource || '(blank)';
+                    return selectedFilters.includes(source);
+                });
+            }
+
+            // Apply column-specific filters
+            Object.keys(columnFilters).forEach(columnKey => {
+                const selectedValues = columnFilters[columnKey];
+                if (selectedValues.length > 0) {
+                    filtered = filtered.filter(customer => {
+                        const value = getCustomerFieldValue(customer, columnKey);
+                        const displayValue = value || '(blank)';
+                        return selectedValues.includes(displayValue);
+                    });
+                }
+            });
+
+            filteredData = filtered;
+            renderTable(filteredData);
+            $("#customer-count").text(filteredData.length);
         }
 
         function buildFilterList(searchTerm = '') {
@@ -504,11 +1191,11 @@
             const filteredSources = sortedSources.filter(source => source.toLowerCase().includes(searchTerm.toLowerCase()));
             if (filteredSources.length === 0) {
                 filterList.append(`
-                                                            <div class="text-center py-3 text-muted" style="font-size: 13px;">
-                                                                <i class="fas fa-search mb-2"></i>
-                                                                <div>Không tìm thấy kết quả</div>
-                                                            </div>
-                                                        `);
+                                                                                                                                                    <div class="text-center py-3 text-muted" style="font-size: 13px;">
+                                                                                                                                                        <i class="fas fa-search mb-2"></i>
+                                                                                                                                                        <div>Không tìm thấy kết quả</div>
+                                                                                                                                                    </div>
+                                                                                                                                                `);
                 return;
             }
             filteredSources.forEach(source => {
@@ -516,12 +1203,12 @@
                 console.log(source)
                 const displaySource = source === '(blank)' ? '<em style="color: #6c757d;">(blank)</em>' : source;
                 const item = `
-                                                            <div class="filter-item">
-                                                                <input type="checkbox" value="${ source }" ${ checked } class="filter-checkbox" id="filter-${ source.replace(/\s+/g, '-') }">
-                                                                <label for="filter-${ source.replace(/\s+/g, '-') }">${ displaySource }</label>
-                                                                <span class="filter-count">${ sources[source] }</span>
-                                                            </div>
-                                                        `;
+                                                                                                                                                    <div class="filter-item">
+                                                                                                                                                        <input type="checkbox" value="${ source }" ${ checked } class="filter-checkbox" id="filter-${ source.replace(/\s+/g, '-') }">
+                                                                                                                                                        <label for="filter-${ source.replace(/\s+/g, '-') }">${ displaySource }</label>
+                                                                                                                                                        <span class="filter-count">${ sources[source] }</span>
+                                                                                                                                                    </div>
+                                                                                                                                                `;
                 filterList.append(item);
             });
             if (selectedFilters.length > 0) $('#filterIcon').addClass('active'); else $('#filterIcon').removeClass('active');
