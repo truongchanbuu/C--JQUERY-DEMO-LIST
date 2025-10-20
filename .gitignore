@@ -1,0 +1,35 @@
+# Build outputs
+bin/
+obj/
+
+# User-specific files
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Visual Studio
+.vs/
+
+# VS Code
+.vscode/
+
+# Publish outputs
+**/wwwroot/**/*.gz
+**/wwwroot/**/*.br
+
+# ASP.NET Core static assets
+*.staticwebassets.json
+*.staticwebassets.runtime.json
+*.staticwebassets.build.json
+*.staticwebassets.development.json
+*.staticwebassets.build.endpoints.json
+
+# Cache files
+*.cache
+*.log
+*.db
+*.pdb
+
+# Temporary compressed build assets
+obj/**/compressed/
