@@ -8,6 +8,8 @@ let filteredData = [];
 let currentFilter = "appointment";
 let visibleColumns = ["name", "customerSource"];
 let columnFilters = {};
+let customerPagination = null;
+let statsPagination = null;
 
 const availableColumns = {
   name: {
@@ -238,6 +240,8 @@ window.CustomerListState = {
   availableColumns,
   subTitleMap,
   customerCache,
+  customerPagination,
+  statsPagination,
 
   saveUserState,
   loadUserState,

@@ -62,11 +62,21 @@ function setRange(from, to, shouldSave = true) {
   if (shouldSave) CustomerListState.saveUserState();
 }
 
-function loadStats() {
+function loadStats(offset = 0, limit = 31) {
   const df = $("#dateFrom").val(),
     dt = $("#dateTo").val();
+
+  console.log("🔍 LoadStats Debug - Sending dates:", {
+    DateFrom: df,
+    DateTo: dt,
+    Offset: offset,
+    Limit: limit,
+  });
+
   $.ajax({
-    url: "?handler=LoadStats",
+    url: `?handler=LoadStats&filter=${encodeURIComponent(
+      CustomerListState.currentFilter
+    )}&offset=${offset}&limit=${limit}`,
     method: "POST",
     contentType: "application/json",
     headers: {
@@ -76,24 +86,72 @@ function loadStats() {
     },
     data: JSON.stringify({ DateFrom: df, DateTo: dt }),
     success: (r) => {
-      $("#stat-profile").text(r.profileTotal ?? 0);
-      $("#stat-checkin").text(r.checkedIn ?? 0);
-      $("#checkedin-percent").text(r.checkedInPercent ?? 0);
-      $("#total-appointments").text(r.totalAppointments ?? 0);
-      $("#stat-revenue").text(CustomerListUtils.vndShort(r.revenueTotal));
-      $("#stat-income").text(CustomerListUtils.vndShort(r.incomeTotal));
+      if (r?.error) {
+        const errorMsg = r.suggestion ? `${r.error}. ${r.suggestion}` : r.error;
+        console.warn("Load stats failed:", r);
+        alert(`Lỗi tải thống kê: ${errorMsg}`);
+        $("#stat-profile").text(0);
+        $("#stat-checkin").text(0);
+        $("#checkedin-percent").text(0);
+        $("#total-appointments").text(0);
+        $("#stat-revenue").text("0");
+        $("#stat-income").text("0");
+      } else {
+        // Format numbers with "+" for large values
+        const formatNumber = (num) => {
+          if (num >= 1000) return `${Math.floor(num / 1000)}K+`;
+          if (num >= 100) return `${num}+`;
+          return num.toString();
+        };
+
+        $("#stat-profile").text(formatNumber(r.profileTotal ?? 0));
+        $("#stat-checkin").text(formatNumber(r.checkedIn ?? 0));
+        $("#checkedin-percent").text(r.checkedInPercent ?? 0);
+        $("#total-appointments").text(formatNumber(r.totalAppointments ?? 0));
+        $("#stat-revenue").text(CustomerListUtils.vndShort(r.revenueTotal));
+        $("#stat-income").text(CustomerListUtils.vndShort(r.incomeTotal));
+
+        // Store pagination info
+        CustomerListState.statsPagination = {
+          hasMore: r.hasMore || false,
+          currentOffset: r.currentOffset || 0,
+          nextOffset: r.nextOffset || 0,
+          totalDays: r.totalDays || 0,
+          loadedDays: r.loadedDays || 0,
+        };
+
+        // Show/hide load more button
+        updateLoadMoreButton();
+      }
     },
     error: (err) => {
       console.error("Load stats error:", err);
+      alert("Lỗi kết nối khi tải thống kê");
     },
   });
 }
 
-function loadCustomers(forceRefresh = false) {
-  console.log("🔄 loadCustomers called with forceRefresh:", forceRefresh);
+function loadCustomers(forceRefresh = false, offset = 0, limit = 31) {
+  console.log(
+    "🔄 loadCustomers called with forceRefresh:",
+    forceRefresh,
+    "offset:",
+    offset,
+    "limit:",
+    limit
+  );
   const df = $("#dateFrom").val();
   const dt = $("#dateTo").val();
-  const key = `${CustomerListState.currentFilter}_${df}_${dt}`;
+
+  console.log("🔍 LoadCustomers Debug - Sending dates:", {
+    DateFrom: df,
+    DateTo: dt,
+    Filter: CustomerListState.currentFilter,
+    Offset: offset,
+    Limit: limit,
+  });
+
+  const key = `${CustomerListState.currentFilter}_${df}_${dt}_${offset}_${limit}`;
   const now = Date.now();
 
   console.log("📊 Request params:", {
@@ -101,6 +159,8 @@ function loadCustomers(forceRefresh = false) {
     dt,
     key,
     currentFilter: CustomerListState.currentFilter,
+    offset,
+    limit,
   });
 
   const cached = CustomerListState.customerCache[key];
@@ -112,10 +172,29 @@ function loadCustomers(forceRefresh = false) {
     cached.isSuccess
   ) {
     console.log("⚡ Dùng cache FE:", key);
-    CustomerListState.allCustomers = cached.data;
+    if (offset === 0) {
+      CustomerListState.allCustomers = cached.data;
+    } else {
+      // Append to existing data for pagination
+      CustomerListState.allCustomers = [
+        ...(CustomerListState.allCustomers || []),
+        ...cached.data,
+      ];
+    }
     console.log(`all: ${JSON.stringify(CustomerListState.allCustomers)}`);
     CustomerListFilters.applyAllFilters();
     CustomerListFilters.buildFilterList();
+
+    // Store pagination info
+    CustomerListState.customerPagination = {
+      hasMore: cached.hasMore || false,
+      currentOffset: cached.currentOffset || 0,
+      nextOffset: cached.nextOffset || 0,
+      totalDays: cached.totalDays || 0,
+      loadedDays: cached.loadedDays || 0,
+    };
+
+    updateLoadMoreButton();
     return;
   }
 
@@ -127,7 +206,7 @@ function loadCustomers(forceRefresh = false) {
   $.ajax({
     url: `?handler=LoadCustomerList&filter=${encodeURIComponent(
       CustomerListState.currentFilter
-    )}&forceRefresh=${forceRefresh}`,
+    )}&offset=${offset}&limit=${limit}&forceRefresh=${forceRefresh}`,
     method: "POST",
     contentType: "application/json",
     headers: {
@@ -139,40 +218,84 @@ function loadCustomers(forceRefresh = false) {
     success: (r) => {
       console.log(`res: ${JSON.stringify(r)}`);
       if (r?.success && r.data?.length) {
-        CustomerListState.allCustomers = r.data;
+        if (offset === 0) {
+          CustomerListState.allCustomers = r.data;
+        } else {
+          // Append to existing data for pagination
+          CustomerListState.allCustomers = [
+            ...(CustomerListState.allCustomers || []),
+            ...r.data,
+          ];
+        }
+
         CustomerListState.customerCache[key] = {
           timestamp: Date.now(),
           data: r.data,
           count: r.count,
           isSuccess: true,
+          hasMore: r.hasMore || false,
+          currentOffset: r.currentOffset || 0,
+          nextOffset: r.nextOffset || 0,
+          totalDays: r.totalDays || 0,
+          loadedDays: r.loadedDays || 0,
         };
+
+        // Store pagination info
+        CustomerListState.customerPagination = {
+          hasMore: r.hasMore || false,
+          currentOffset: r.currentOffset || 0,
+          nextOffset: r.nextOffset || 0,
+          totalDays: r.totalDays || 0,
+          loadedDays: r.loadedDays || 0,
+        };
+
         CustomerListFilters.applyAllFilters();
         CustomerListFilters.buildFilterList();
+        updateLoadMoreButton();
       } else if (r?.success && r.data?.length === 0) {
-        CustomerListState.allCustomers = [];
-        CustomerListState.filteredData = [];
+        if (offset === 0) {
+          CustomerListState.allCustomers = [];
+          CustomerListState.filteredData = [];
+        }
         CustomerListFilters.applyAllFilters();
         CustomerListFilters.buildFilterList();
-        $("#customer-count").text(0);
+        $("#customer-count").text(CustomerListState.filteredData?.length || 0);
         console.log("No data found for this date range");
+        updateLoadMoreButton();
       } else {
-        CustomerListState.allCustomers = [];
-        CustomerListState.filteredData = [];
+        if (offset === 0) {
+          CustomerListState.allCustomers = [];
+          CustomerListState.filteredData = [];
+        }
         CustomerListFilters.applyAllFilters();
         CustomerListFilters.buildFilterList();
-        $("#customer-count").text(0);
-        console.warn("Load customers failed:", r);
+        $("#customer-count").text(CustomerListState.filteredData?.length || 0);
+
+        if (r?.error) {
+          const errorMsg = r.suggestion
+            ? `${r.error}. ${r.suggestion}`
+            : r.error;
+          console.warn("Load customers failed:", r);
+          alert(`Lỗi tải dữ liệu: ${errorMsg}`);
+        } else {
+          console.warn("Load customers failed:", r);
+        }
+
         delete CustomerListState.customerCache[key];
+        updateLoadMoreButton();
       }
     },
     error: (xhr, status, error) => {
       console.error("AJAX Error:", { xhr, status, error });
-      CustomerListState.allCustomers = [];
-      CustomerListState.filteredData = [];
+      if (offset === 0) {
+        CustomerListState.allCustomers = [];
+        CustomerListState.filteredData = [];
+      }
       CustomerListFilters.applyAllFilters();
       CustomerListFilters.buildFilterList();
-      $("#customer-count").text(0);
+      $("#customer-count").text(CustomerListState.filteredData?.length || 0);
       delete CustomerListState.customerCache[key];
+      updateLoadMoreButton();
     },
   });
 }
@@ -225,6 +348,14 @@ function bindDateRangeEvents() {
         to = today;
         break;
     }
+
+    const daysDifference = Math.ceil((to - from) / (1000 * 60 * 60 * 24));
+    console.log(`📅 Date Range: ${range}`, {
+      from: from.toLocaleDateString("vi-VN"),
+      to: to.toLocaleDateString("vi-VN"),
+      days: daysDifference,
+      exceeds31: daysDifference > 31 ? "❌ YES" : "✅ NO",
+    });
 
     setRange(from, to, true);
 
@@ -321,6 +452,14 @@ function bindColumnManagerEvents() {
         .html('<i class="fa-solid fa-refresh me-1"></i>Làm mới');
     }, 2000);
   });
+
+  $(document).on("click", "#load-more-btn", function () {
+    loadMoreData();
+  });
+
+  $(document).on("click", "#load-more-bottom-btn", function () {
+    loadMoreData();
+  });
 }
 
 $(document).on("click", ".filter-btn", function () {
@@ -338,6 +477,59 @@ $(document).on("click", ".filter-btn", function () {
   loadCustomers();
   CustomerListState.saveUserState();
 });
+
+function updateLoadMoreButton() {
+  const pagination =
+    CustomerListState.customerPagination || CustomerListState.statsPagination;
+
+  if (!pagination) {
+    $("#load-more-btn").hide();
+    $("#load-more-section").hide();
+    return;
+  }
+
+  if (pagination.hasMore) {
+    // Bottom section
+    $("#load-more-section").show();
+    $("#load-more-text").text(
+      `Xem thêm dữ liệu (${pagination.loadedDays}/${pagination.totalDays} ngày)`
+    );
+    $("#load-more-progress").text(
+      `Đã tải ${pagination.loadedDays} ngày trong tổng số ${pagination.totalDays} ngày`
+    );
+  } else {
+    $("#load-more-btn").hide();
+    $("#load-more-section").hide();
+  }
+}
+
+function loadMoreData() {
+  const pagination = CustomerListState.customerPagination;
+
+  if (!pagination || !pagination.hasMore) {
+    return;
+  }
+
+  // Disable both buttons
+  const headerBtn = $("#load-more-btn");
+  const bottomBtn = $("#load-more-bottom-btn");
+
+  headerBtn
+    .prop("disabled", true)
+    .html('<i class="fa-solid fa-spinner fa-spin me-1"></i>Đang tải...');
+
+  bottomBtn
+    .prop("disabled", true)
+    .html('<i class="fa-solid fa-spinner fa-spin me-2"></i>Đang tải...');
+
+  loadCustomers(false, pagination.nextOffset, 31);
+  loadStats(pagination.nextOffset, 31);
+
+  setTimeout(() => {
+    headerBtn.prop("disabled", false);
+    bottomBtn.prop("disabled", false);
+  }, 2000);
+}
 
 function addClearStateButton() {
   console.log("Clear state button functionality can be added here");
@@ -395,6 +587,82 @@ function initializeCustomerList() {
   }
 }
 
+window.testApiLimits = async function () {
+  console.log("🧪 Testing VTTECH API Date Range Limits...");
+
+  const testCases = [
+    {
+      name: "Same month, 15 days",
+      from: "2025-01-01",
+      to: "2025-01-15",
+      days: 14,
+    },
+    {
+      name: "Cross month, 31 days",
+      from: "2025-01-01",
+      to: "2025-02-01",
+      days: 31,
+    },
+    {
+      name: "Same month, full month",
+      from: "2025-01-01",
+      to: "2025-01-31",
+      days: 30,
+    },
+    {
+      name: "Cross month, 32 days",
+      from: "2025-01-01",
+      to: "2025-02-02",
+      days: 32,
+    },
+    {
+      name: "Cross month, 45 days",
+      from: "2025-01-01",
+      to: "2025-02-15",
+      days: 45,
+    },
+  ];
+
+  for (const testCase of testCases) {
+    console.log(`\n🧪 Testing: ${testCase.name} (${testCase.days} days)`);
+
+    try {
+      const response = await fetch(
+        `/Customers/CustomerList?handler=LoadStats`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            DateFrom: testCase.from,
+            DateTo: testCase.to,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (data.error) {
+        console.log(`❌ ${testCase.name}: ${data.error}`);
+        if (data.apiResponse) {
+          console.log(`   API Response: ${data.apiResponse}`);
+        }
+      } else {
+        console.log(
+          `✅ ${testCase.name}: SUCCESS - API accepted ${testCase.days} days`
+        );
+      }
+    } catch (error) {
+      console.log(`❌ ${testCase.name}: NETWORK ERROR - ${error.message}`);
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+  }
+
+  console.log("\n🧪 Test completed!");
+};
+
 window.CustomerListMain = {
   initPicker,
   updateRange,
@@ -406,4 +674,7 @@ window.CustomerListMain = {
   bindColumnManagerEvents,
   addClearStateButton,
   initializeCustomerList,
+  updateLoadMoreButton,
+  loadMoreData,
+  testApiLimits: window.testApiLimits,
 };

@@ -13,7 +13,6 @@ function applyCurrentFilter() {
     });
   }
 
-  // Apply column filters
   Object.keys(CustomerListState.columnFilters).forEach((columnKey) => {
     const selectedValues = CustomerListState.columnFilters[columnKey];
     if (selectedValues.length > 0) {

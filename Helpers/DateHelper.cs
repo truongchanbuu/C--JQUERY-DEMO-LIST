@@ -54,4 +54,22 @@ public class DateHelper
 
         return null;
     }
+
+    public static List<(DateTime From, DateTime To)> SplitDateRangeIntoChunks(DateTime fromDate, DateTime toDate, int maxDaysPerChunk)
+    {
+        var chunks = new List<(DateTime From, DateTime To)>();
+        var currentFrom = fromDate;
+
+        while (currentFrom < toDate)
+        {
+            var currentTo = currentFrom.AddDays(maxDaysPerChunk - 1);
+            if (currentTo > toDate)
+                currentTo = toDate;
+
+            chunks.Add((currentFrom, currentTo));
+            currentFrom = currentTo.AddDays(1);
+        }
+
+        return chunks;
+    }
 }

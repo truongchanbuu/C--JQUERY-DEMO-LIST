@@ -29,7 +29,6 @@ namespace VTTECHDEMO.Models
 
         public int State { get; set; }
 
-        // optional extra fields based on variant responses
         public string? PaymentMethod { get; set; }
         public string? Note { get; set; }
         public string? TypeName { get; set; }
